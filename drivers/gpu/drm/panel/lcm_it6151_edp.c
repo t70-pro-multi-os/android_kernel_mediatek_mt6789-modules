@@ -133,20 +133,20 @@ EXPORT_SYMBOL(it6151_i2c_read_byte);
  * it6151_i2c_read_bytes - write a 2-byte command, then read
  * @dev_addr: client address (the transfer goes over the adapter of
  *            it6151_edp)
- * @cmd: the 2 command bytes
- * @data: buffer for the data read
- * @len: number of bytes to read
+ * @read_buf: the 2 command bytes
+ * @returnData: buffer for the data read
+ * @size: number of bytes to read
  *
  * The transfer is tried 5 times, 2 ms apart.
  *
  * Return: 0 on success, -1 when all tries fail.
  */
-int it6151_i2c_read_bytes(u8 dev_addr, u8 *cmd, u8 *data, u32 len)
+int it6151_i2c_read_bytes(u8 dev_addr, u8 *read_buf, u8 *returnData, unsigned int size)
 {
 	int ret, retry = 0;
 	struct i2c_msg msg[2] = {
-		{ .addr = dev_addr, .flags = 0, .len = 2, .buf = cmd, },
-		{ .addr = dev_addr, .flags = I2C_M_RD, .len = len, .buf = data, },
+		{ .addr = dev_addr, .flags = 0, .len = 2, .buf = read_buf, },
+		{ .addr = dev_addr, .flags = I2C_M_RD, .len = size, .buf = returnData, },
 	};
 
 	do {
@@ -154,10 +154,10 @@ int it6151_i2c_read_bytes(u8 dev_addr, u8 *cmd, u8 *data, u32 len)
 		if (ret == 2)
 			return 0;
 		retry++;
-		EDP_LOG("I2c read retry[%d]:0x%x,0x%x\n", retry, cmd[0], cmd[1]);
+		EDP_LOG("I2c read retry[%d]:0x%x,0x%x\n", retry, read_buf[0], read_buf[1]);
 		usleep_range(2000, 2100);
 	} while (retry < 5);
-	EDP_LOG("I2c read failed :0x%x,0x%x\n", cmd[0], cmd[1]);
+	EDP_LOG("I2c read failed :0x%x,0x%x\n", read_buf[0], read_buf[1]);
 	return -1;
 }
 EXPORT_SYMBOL(it6151_i2c_read_bytes);

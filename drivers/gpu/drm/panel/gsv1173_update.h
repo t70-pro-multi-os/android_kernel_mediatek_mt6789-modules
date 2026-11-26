@@ -36,7 +36,7 @@ int appI2CUpdateInit(void);
 int appI2CUpdateServer(u8 *data, u32 size, u32 addr);
 
 /* lcm_it6151_edp.c */
-int it6151_i2c_read_bytes(u8 dev_addr, u8 *cmd, u8 *data, u32 len);
+int it6151_i2c_read_bytes(u8 dev_addr, u8 *read_buf, u8 *returnData, unsigned int size);
 int it6151_i2c_write_bytes(u8 dev_addr, unsigned char *write_buf, unsigned int size);
 
 #endif
