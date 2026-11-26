@@ -22,67 +22,16 @@
 #include <linux/proc_fs.h>
 
 #include "extcon-mtk-usb.h"
-#include "charger_class.h"
 
 #if IS_ENABLED(CONFIG_TCPC_CLASS)
 #include "tcpm.h"
 #endif
-
-#if IS_ENABLED(CONFIG_OEM_SWITCH_CHARGER)
-#define BOOST_VOLTAGE_LIMIT		5200000
-#define BOOST_CURRENT_LIMIT		1875000
-static struct charger_device *primary_chg = NULL;
-#endif /* CONFIG_OEM_SWITCH_CHARGER */
 
 static const unsigned int usb_extcon_cable[] = {
 	EXTCON_USB,
 	EXTCON_USB_HOST,
 	EXTCON_NONE,
 };
-
-/*Add for cc orient by linxinrong start*/
-typedef enum {
-	CC1,
-	CC2,
-	CCNone
-} CC_Orientation;
-
-static int typec_polarity = CCNone;
-
-static ssize_t cc_orient_show(struct device *dev, struct device_attribute *attr,
-			  char *buf)
-{
-	if (typec_polarity == CC1)
-		return snprintf(buf, 16, "%s\n", "CC1");
-	else if (typec_polarity == CC2)
-		return snprintf(buf, 16, "%s\n", "CC2");
-	else
-		return snprintf(buf, 16, "%s\n", "CCNone");
-}
-
-static DEVICE_ATTR_RO(cc_orient);
-
-static struct attribute *typec_attrs[] = {
-	&dev_attr_cc_orient.attr,
-	NULL,
-};
-
-static struct attribute_group typec_group = {
-	.attrs = typec_attrs,
-};
-
-static int extcon_create_typec_sysfs(struct device *dev)
-{
-	int ret = 0;
-
-	ret = sysfs_create_group(&dev->kobj, &typec_group);
-	if (ret) {
-		dev_info(dev, "typec cc_orient node create fail \n");
-		sysfs_remove_group(&dev->kobj, &typec_group);
-	}
-	return ret;
-}
-/*Add for cc orient by linxinrong end*/
 
 static void mtk_usb_extcon_update_role(struct work_struct *work)
 {
@@ -224,13 +173,13 @@ static int mtk_usb_extcon_psy_init(struct mtk_extcon_info *extcon)
 	int ret = 0;
 	struct device *dev = extcon->dev;
 
-	/*if (!of_property_read_bool(dev->of_node, "charger")) {
+	if (!of_property_read_bool(dev->of_node, "charger")) {
 		ret = -EINVAL;
 		goto fail;
-	}*/
+	}
 
-	//extcon->usb_psy = devm_power_supply_get_by_phandle(dev, "charger");
-	//if (IS_ERR_OR_NULL(extcon->usb_psy)) {
+	extcon->usb_psy = devm_power_supply_get_by_phandle(dev, "charger");
+	if (IS_ERR_OR_NULL(extcon->usb_psy)) {
 		/* try to get by name */
 		extcon->usb_psy = power_supply_get_by_name("primary_chg");
 		if (IS_ERR_OR_NULL(extcon->usb_psy)) {
@@ -239,7 +188,7 @@ static int mtk_usb_extcon_psy_init(struct mtk_extcon_info *extcon)
 			ret = -EINVAL;
 			goto fail;
 		}
-	//}
+	}
 
 	INIT_DELAYED_WORK(&extcon->wq_psy, mtk_usb_extcon_psy_detector);
 
@@ -251,41 +200,12 @@ fail:
 	return ret;
 }
 
-#if IS_ENABLED(CONFIG_OEM_TINNO_CHARGER)
-static int mtk_usb_extcon_set_vbus_v1(struct mtk_extcon_info *extcon, bool is_on)
-{
-	struct device *dev = extcon->dev;
-
-	if (!primary_chg) {
-		primary_chg = get_charger_by_name("primary_chg");
-		if (!primary_chg) {
-			dev_err(dev, "%s : get primary_chg device failed\n", __func__);
-			return -ENODEV;
-		}
-	}
-
-	if (is_on) {
-		charger_dev_enable_otg(primary_chg, true);
-		charger_dev_set_boost_voltage_limit(primary_chg, BOOST_VOLTAGE_LIMIT);
-		charger_dev_set_boost_current_limit(primary_chg, BOOST_CURRENT_LIMIT);
-	} else {
-		charger_dev_enable_otg(primary_chg, false);
-	}
-
-	return 0;
-}
-#endif /* CONFIG_OEM_TINNO_CHARGER */
-
 static int mtk_usb_extcon_set_vbus(struct mtk_extcon_info *extcon,
 							bool is_on)
 {
-#if IS_ENABLED(CONFIG_OEM_SWITCH_CHARGER)
-	int ret = 0;
-	ret = mtk_usb_extcon_set_vbus_v1(extcon, is_on);
-#else
 	struct regulator *vbus = extcon->vbus;
 	struct device *dev = extcon->dev;
-	int ret = 0;
+	int ret;
 
 	/* vbus is optional */
 	if (!vbus || extcon->vbus_on == is_on)
@@ -325,11 +245,9 @@ static int mtk_usb_extcon_set_vbus(struct mtk_extcon_info *extcon,
 
 	extcon->vbus_on = is_on;
 
-#endif /* CONFIG_OEM_SWITCH_CHARGER */
-	return ret;
+	return 0;
 }
 
-#if !IS_ENABLED(CONFIG_OEM_SWITCH_CHARGER)
 static ssize_t vbus_limit_cur_show(struct device *dev,
 				   struct device_attribute *attr, char *buf)
 {
@@ -467,7 +385,6 @@ static int mtk_usb_extcon_vbus_init(struct mtk_extcon_info *extcon)
 fail:
 	return ret;
 }
-#endif /* CONFIG_OEM_SWITCH_CHARGER */
 
 #if IS_ENABLED(CONFIG_TCPC_CLASS)
 static int mtk_extcon_tcpc_notifier(struct notifier_block *nb,
@@ -502,7 +419,6 @@ static int mtk_extcon_tcpc_notifier(struct notifier_block *nb,
 			noti->typec_state.new_state == TYPEC_ATTACHED_DBGACC_SNK)) {
 			dev_info(dev, "Type-C SINK plug in\n");
 			mtk_usb_extcon_set_role(extcon, USB_ROLE_DEVICE);
-			extcon->bypss_typec_sink = 1;
 		} else if ((noti->typec_state.old_state == TYPEC_ATTACHED_SRC ||
 			noti->typec_state.old_state == TYPEC_ATTACHED_SNK ||
 			noti->typec_state.old_state == TYPEC_ATTACHED_NORP_SRC ||
@@ -512,7 +428,6 @@ static int mtk_extcon_tcpc_notifier(struct notifier_block *nb,
 			dev_info(dev, "Type-C plug out\n");
 			mtk_usb_extcon_set_role(extcon, USB_ROLE_NONE);
 		}
-		typec_polarity = noti->typec_state.polarity;//Add for cc orient by linxinrong
 		break;
 	case TCP_NOTIFY_DR_SWAP:
 		dev_info(dev, "%s dr_swap, new role=%d\n",
@@ -795,16 +710,14 @@ static int mtk_usb_extcon_probe(struct platform_device *pdev)
 	if (extcon->role_sw)
 		extcon->c_role = USB_ROLE_NONE;
 
-#if !IS_ENABLED(CONFIG_OEM_SWITCH_CHARGER)
 	/* vbus */
 	ret = mtk_usb_extcon_vbus_init(extcon);
 	if (ret < 0)
 		dev_err(dev, "failed to init vbus\n");
-#endif /* CONFIG_OEM_SWITCH_CHARGER */
 
-	if (!of_property_read_u32(dev->of_node, "mediatek,bypss-typec-sink",
-				&extcon->bypss_typec_sink))
-		dev_info(dev, "bypss_typec_sink=%d\n", extcon->bypss_typec_sink);
+	extcon->bypss_typec_sink =
+		of_property_read_bool(dev->of_node,
+			"mediatek,bypss-typec-sink");
 
 #if IS_ENABLED(CONFIG_TCPC_CLASS)
 	ret = of_property_read_string(dev->of_node, "tcpc", &tcpc_name);
@@ -833,7 +746,6 @@ static int mtk_usb_extcon_probe(struct platform_device *pdev)
 	ret = mtk_usb_extcon_tcpc_init(extcon);
 	if (ret < 0)
 		dev_err(dev, "failed to init tcpc\n");
-	extcon_create_typec_sysfs(extcon->dev);//Add for cc orient by linxinrong
 #endif
 
 	platform_set_drvdata(pdev, extcon);
@@ -843,12 +755,7 @@ static int mtk_usb_extcon_probe(struct platform_device *pdev)
 
 static void mtk_usb_extcon_remove(struct platform_device *pdev)
 {
-	/*Add for cc orient by linxinrong start*/
-	struct device *dev = &pdev->dev;
-	if (dev != NULL) {
-		sysfs_remove_group(&dev->kobj, &typec_group);
-	}
-	/*Add for cc orient by linxinrong end*/
+
 }
 
 static void mtk_usb_extcon_shutdown(struct platform_device *pdev)

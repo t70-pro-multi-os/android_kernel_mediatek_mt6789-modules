@@ -20,7 +20,7 @@ struct mtk_extcon_info {
 	struct tcpc_device *tcpc_dev;
 	struct notifier_block tcpc_nb;
 #endif
-	unsigned int bypss_typec_sink;
+	bool bypss_typec_sink;
 	/* id/vbus gpio */
 	struct gpio_desc *id_gpiod;
 	struct gpio_desc *vbus_gpiod;
