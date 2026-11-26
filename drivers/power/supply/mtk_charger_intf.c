@@ -62,10 +62,6 @@
 
 #include "mtk_charger.h"
 
-#if IS_ENABLED(CONFIG_OEM_TINNO_CHARGER)
-#include "tinno_charger.h"
-#endif /* CONFIG_OEM_TINNO_CHARGER */
-
 int get_uisoc(struct mtk_charger *info)
 {
 	union power_supply_propval prop = {0};
@@ -276,21 +272,13 @@ int get_cs_side_battery_current(struct mtk_charger *info, int *ibat)
 	return ret;
 }
 
-extern int get_gauge_vbus(void);
 static int get_pmic_vbus(struct mtk_charger *info, int *vchr)
 {
 	union power_supply_propval prop = {0};
 	static struct power_supply *chg_psy;
 	int ret;
 
-#if IS_ENABLED(CONFIG_OEM_SWITCH_CHARGER)
-	chg_psy = power_supply_get_by_name("primary_chg");
-	if (IS_ERR_OR_NULL(chg_psy)) {
-		chr_err("%s get primary chg psy failed\n", __func__);
-	}
-#else
 	chg_psy = power_supply_get_by_name("mtk_charger_type");
-#endif
 	if (chg_psy == NULL || IS_ERR(chg_psy)) {
 		chr_err("%s Couldn't get chg_psy\n", __func__);
 		ret = -1;
@@ -298,12 +286,9 @@ static int get_pmic_vbus(struct mtk_charger *info, int *vchr)
 		ret = power_supply_get_property(chg_psy,
 			POWER_SUPPLY_PROP_VOLTAGE_NOW, &prop);
 	}
-	if (prop.intval == 0)
-		*vchr = get_gauge_vbus();
-	else
-		*vchr = prop.intval;
+	*vchr = prop.intval;
 
-	chr_err("%s vbus:%d\n", __func__,
+	chr_debug("%s vbus:%d\n", __func__,
 		prop.intval);
 	return ret;
 }
@@ -463,23 +448,6 @@ int get_charger_type(struct mtk_charger *info)
 		prop.intval,
 		prop2.intval,
 		prop3.intval);
-
-#if IS_ENABLED(CONFIG_OEM_TINNO_CHARGER)
-	if (prop2.intval == POWER_SUPPLY_TYPE_USB_DCP) {
-		if (prop3.intval == POWER_SUPPLY_TYPE_USB_FLOAT)
-			prop2.intval = POWER_SUPPLY_TYPE_USB_FLOAT;
-		else if (prop3.intval == POWER_SUPPLY_TYPE_USB_NON_STD)
-			prop2.intval = POWER_SUPPLY_TYPE_USB_NON_STD;
-	}
-
-	chr_err("%s chr_type:%d ext_chr_type:%d\n", __func__, prop2.intval, info->ext_chr_type);
-
-	if (info->ext_chr_type == POWER_SUPPLY_TYPE_USB_HVDCP3 ||
-		info->ext_chr_type == POWER_SUPPLY_TYPE_USB_PDC) {
-		return (prop2.intval == POWER_SUPPLY_TYPE_UNKNOWN) ?
-			POWER_SUPPLY_TYPE_UNKNOWN : info->ext_chr_type;
-	}
-#endif /* CONFIG_OEM_TINNO_CHARGER */
 
 	return prop2.intval;
 }

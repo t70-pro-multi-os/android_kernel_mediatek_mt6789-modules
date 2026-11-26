@@ -1,6 +1,5 @@
 load("//build/bazel_mgk_rules:mgk_ddk_ko.bzl", "define_mgk_ddk_ko")
 load("@mgk_info//:kernel_version.bzl", "kernel_version",)
-load("@mgk_info//:dict.bzl", "DEFCONFIG_OVERLAYS", "TARGET_BUILD_MINI_VERSION", "TINNO_BUILD_GCF",)
 
 package(
     default_visibility = [
@@ -80,7 +79,6 @@ define_mgk_ddk_ko(
         "mtk_battery.h",
         "mtk_battery_daemon.h",
         "mtk_gauge.h",
-        "cust_battery_para.h",
     ],
     includes = ["."],
     ko_deps = [
@@ -103,11 +101,6 @@ define_mgk_ddk_ko(
     ],
     hdrs = ["charger_class.h",],
     includes = ["."],
-    local_defines = ([
-        "TARGET_BUILD_MINI_VERSION",
-    ] if TARGET_BUILD_MINI_VERSION == "true" else []) + ([
-        "TINNO_BUILD_GCF",
-    ] if TINNO_BUILD_GCF == "true" else []),
     copts = [
         "-I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include",
         "-I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/power_throttling",
@@ -146,22 +139,13 @@ define_mgk_ddk_ko(
         "mtk_charger.h",
         "mtk_charger_algorithm_class.h",
         "mtk_smartcharging.h",
-        "mtk_battery.h",
     ]),
     includes = ["."],
-    local_defines = ([
-        "TARGET_BUILD_MINI_VERSION",
-    ] if TARGET_BUILD_MINI_VERSION == "true" else []) + ([
-        "TINNO_BUILD_GCF",
-    ] if TINNO_BUILD_GCF == "true" else []),
     ko_deps = [
         ":adapter_class",
         ":charger_class",
         ":mtk_battery_manager",
         ":mtk_charger_algorithm_class",
-        ":mt6358_battery",
-        "//kernel_device_modules-{}/oem/tinno_charger:oem_tinno_charger".format(kernel_version),
-        "//kernel_device_modules-{}/drivers/device_info:device_info".format(kernel_version),
     ],
     copts = [
         "-I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include",
@@ -169,7 +153,6 @@ define_mgk_ddk_ko(
         "-I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/typec/tcpc/inc",
         "-I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/usb/usb20/",
         "-I$(DEVICE_MODULES_PATH)/drivers/power/supply/ufcs",
-        "-I$(DEVICE_MODULES_PATH)/drivers/device_info",
     ],
 )
 
@@ -468,19 +451,12 @@ define_mgk_ddk_ko(
         "{}-gauge.c".format(gauge),
     ],
     includes = ["."],
-    local_defines = ([
-        "TARGET_BUILD_MINI_VERSION",
-    ] if TARGET_BUILD_MINI_VERSION == "true" else []) + ([
-        "TINNO_BUILD_GCF",
-    ] if TINNO_BUILD_GCF == "true" else []),
     ko_deps = [
-        "//kernel_device_modules-{}/drivers/device_info:device_info".format(kernel_version),
         "//kernel_device_modules-{}/drivers/misc/mediatek/aee/aed:aee_aed".format(kernel_version),
         "//kernel_device_modules-{}/drivers/misc/mediatek/power_throttling:pmic_lbat_service".format(kernel_version),
         ":mtk_battery_manager",
     ],
     copts = [
-        "-I$(DEVICE_MODULES_PATH)/drivers/device_info",
         "-I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include",
         "-I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/power_throttling",
         "-I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/typec/tcpc/inc",
@@ -501,19 +477,12 @@ define_mgk_ddk_ko(
         "{}-gauge.c".format(gauge),
     ],
     includes = ["."],
-    local_defines = ([
-        "TARGET_BUILD_MINI_VERSION",
-    ] if TARGET_BUILD_MINI_VERSION == "true" else []) + ([
-        "TINNO_BUILD_GCF",
-    ] if TINNO_BUILD_GCF == "true" else []),
     ko_deps = [
-        "//kernel_device_modules-{}/drivers/device_info:device_info".format(kernel_version),
         "//kernel_device_modules-{}/drivers/misc/mediatek/aee/aed:aee_aed".format(kernel_version),
         "//kernel_device_modules-{}/drivers/misc/mediatek/power_throttling:pmic_lbat_service".format(kernel_version),
         ":mtk_battery_manager",
     ],
     copts = [
-        "-I$(DEVICE_MODULES_PATH)/drivers/device_info",
         "-I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include",
         "-I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/power_throttling",
         "-I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/typec/tcpc/inc",

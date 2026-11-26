@@ -3134,42 +3134,6 @@ static int ptim_resist_get(struct mtk_gauge *gauge,
 	return ret;
 }
 
-static int pmic_battery_id_get(struct mtk_gauge *gauge,
-	struct mtk_gauge_sysfs_field_info *attr, int *val)
-{
-	int ret;
-	if (!IS_ERR(gauge->chan_pmic_battery_id)) {
-		ret = iio_read_channel_processed(
-			gauge->chan_pmic_battery_id, val);
-		if (ret < 0){
-			bm_err(gauge->gm, "[%s]read fail,ret=%d\n", __func__, ret);
-		}
-	} else {
-		bm_err(gauge->gm, "[%s]chan error\n", __func__);
-		ret = -EOPNOTSUPP;
-	}
-
-	return ret;
-}
-
-static int pmic_vbus_get(struct mtk_gauge *gauge,
-    struct mtk_gauge_sysfs_field_info *attr, int *val)
-{
-	int ret;
-	if (!IS_ERR(gauge->chan_pmic_vbus)) {
-		ret = iio_read_channel_processed(
-				gauge->chan_pmic_vbus, val);
-		if (ret < 0){
-			bm_err(gauge->gm, "[%s]read fail,ret=%d try agin\n", __func__, ret);
-		}
-	} else {
-		bm_err(gauge->gm, "[%s]chan error\n", __func__);
-		ret = -EOPNOTSUPP;
-	}
-
-	return ret;
-}
-
 static int bat_temp_froze_en_set(struct mtk_gauge *gauge,
 	struct mtk_gauge_sysfs_field_info *attr, int val)
 {
@@ -3802,8 +3766,6 @@ static struct mtk_gauge_sysfs_field_info mt6358_sysfs_field_tbl[] = {
 	GAUGE_SYSFS_FIELD_RO(battery_voltage_cali, GAUGE_PROP_BAT_EOC),
 	GAUGE_SYSFS_FIELD_RO(regmap_type_get, GAUGE_PROP_REGMAP_TYPE),
 	GAUGE_SYSFS_FIELD_RO(battery_cic2_get, GAUGE_PROP_CIC2),
-	GAUGE_SYSFS_FIELD_RO(pmic_battery_id_get, GAUGE_PROP_PMIC_BATTERY_ID),
-	GAUGE_SYSFS_FIELD_RO(pmic_vbus_get, GAUGE_PROP_PMIC_VBUS),
 };
 
 static struct attribute *mt6358_sysfs_attrs[GAUGE_PROP_MAX + 1];
@@ -4209,22 +4171,6 @@ static int mt6358_gauge_probe(struct platform_device *pdev)
 	if (IS_ERR(gauge->chan_ptim_r)) {
 		ret = PTR_ERR(gauge->chan_ptim_r);
 		dev_err(&pdev->dev,  "chan_ptim_r auxadc get fail, ret=%d\n",
-			ret);
-	}
-
-	gauge->chan_pmic_battery_id = devm_iio_channel_get(
-		&pdev->dev, "pmic_battery_id");
-	if (IS_ERR(gauge->chan_pmic_battery_id)) {
-		ret = PTR_ERR(gauge->chan_pmic_battery_id);
-		dev_err(&pdev->dev,  "pmic_battry_id auxadc get fail, ret=%d\n",
-			ret);
-	}
-
-	gauge->chan_pmic_vbus = devm_iio_channel_get(
-		&pdev->dev, "pmic_vbus");
-	if (IS_ERR(gauge->chan_pmic_vbus)) {
-		ret = PTR_ERR(gauge->chan_pmic_vbus);
-		dev_err(&pdev->dev,  "chan_pmic_vbus auxadc get fail, ret=%d\n",
 			ret);
 	}
 

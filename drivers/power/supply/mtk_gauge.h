@@ -109,8 +109,6 @@ enum gauge_property {
 	GAUGE_PROP_BAT_EOC,
 	GAUGE_PROP_REGMAP_TYPE,
 	GAUGE_PROP_CIC2,
-	GAUGE_PROP_PMIC_BATTERY_ID,
-	GAUGE_PROP_PMIC_VBUS,
 	GAUGE_PROP_MAX,
 };
 
@@ -269,8 +267,6 @@ struct mtk_gauge {
 	struct iio_channel *chan_bif;
 	struct iio_channel *chan_ptim_bat_voltage;
 	struct iio_channel *chan_ptim_r;
-	struct iio_channel *chan_pmic_battery_id;
-	struct iio_channel *chan_pmic_vbus;
 
 	struct mtk_gauge_sysfs_field_info *attr;
 	struct zcv_data zcv_info;

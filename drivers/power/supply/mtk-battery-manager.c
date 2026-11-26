@@ -1021,30 +1021,9 @@ static enum power_supply_property battery_props[] = {
 	POWER_SUPPLY_PROP_CONSTANT_CHARGE_VOLTAGE,
 };
 
-//tinno
-static int get_temp_index(struct mtk_battery *gm)
-{
-	int cur_battery_temp = (gm->tbat_precise)/10;
-
-	if(cur_battery_temp >= gm->fg_table_cust_data.fg_profile[0].temperature)
-		return 0;
-	else if ((cur_battery_temp >= gm->fg_table_cust_data.fg_profile[2].temperature) \
-	                                && (cur_battery_temp < gm->fg_table_cust_data.fg_profile[0].temperature))
-		return 1;
-	else if ((cur_battery_temp >= gm->fg_table_cust_data.fg_profile[3].temperature) \
-	                                && (cur_battery_temp < gm->fg_table_cust_data.fg_profile[2].temperature))
-		return 2;
-	else if ((cur_battery_temp >= gm->fg_table_cust_data.fg_profile[4].temperature) \
-	                                && (cur_battery_temp < gm->fg_table_cust_data.fg_profile[3].temperature))
-		return 3;
-	else
-		return 4;
-}
-
-//tinno-end
 static int bm_update_psy_property(struct mtk_battery *gm, enum bm_psy_prop prop)
 {
-	int ret_val = 0, ret = 0, index = 0;
+	int ret_val = 0, ret = 0;
 	int curr_now = 0, curr_avg = 0, voltage_now = 0;
 
 	switch (prop) {
@@ -1094,11 +1073,10 @@ static int bm_update_psy_property(struct mtk_battery *gm, enum bm_psy_prop prop)
 		ret_val = gm->tbat_precise;
 		break;
 	case QMAX_DESIGN:
-		index = get_temp_index(gm);
 		if (gm->battery_id < 0 || gm->battery_id >= TOTAL_BATTERY_NUMBER)
 			ret_val = gm->fg_table_cust_data.fg_profile[0].q_max * 10;
 		else
-			ret_val = gm->fg_table_cust_data.fg_profile[index].q_max * 10;
+			ret_val = gm->fg_table_cust_data.fg_profile[gm->battery_id].q_max * 10;
 		break;
 	case QMAX:
 		ret_val = gm->daemon_data.qmxa_t_0ma;
@@ -1162,14 +1140,11 @@ static int bs_psy_get_property(struct power_supply *psy,
 	case POWER_SUPPLY_PROP_CAPACITY: //sum(uisoc)
 		/* 1 = META_BOOT, 4 = FACTORY_BOOT 5=ADVMETA_BOOT */
 		/* 6= ATE_factory_boot */
-		if (bm->bootmode == 4
+		if (bm->bootmode == 1 || bm->bootmode == 4
 			|| bm->bootmode == 5 || bm->bootmode == 6) {
 			val->intval = 75;
 			break;
 		}
-
-		if(bm->bootmode == 1)
-			val->intval = bs_data->bat_capacity;
 
 		if (bm->gm1->fixed_uisoc != 0xffff)
 			val->intval = bm->gm1->fixed_uisoc;
@@ -1312,17 +1287,6 @@ static int bs_psy_get_property(struct power_supply *psy,
 
 		break;
 	case POWER_SUPPLY_PROP_CONSTANT_CHARGE_VOLTAGE:
-#if IS_ENABLED(CONFIG_OEM_SWITCH_CHARGER)
-		bs_data->chg_psy = power_supply_get_by_name("primary_chg");
-		if (IS_ERR_OR_NULL(bs_data->chg_psy)) {
-			pr_err("%s Couldn't get primary chg psy\n", __func__);
-		} else {
-			ret = power_supply_get_property(bs_data->chg_psy,
-				POWER_SUPPLY_PROP_CONSTANT_CHARGE_VOLTAGE, val);
-			if (ret < 0)
-				pr_err("get CV property fail\n");
-		}
-#else
 		if (IS_ERR_OR_NULL(bs_data->chg_psy)) {
 			bs_data->chg_psy = devm_power_supply_get_by_phandle(
 				bm->dev, "charger");
@@ -1339,7 +1303,6 @@ static int bs_psy_get_property(struct power_supply *psy,
 				ret = 4350;
 			}
 		}
-#endif
 		break;
 
 
@@ -1408,15 +1371,8 @@ static void mtk_battery_external_power_changed(struct power_supply *psy)
 	}
 
 	if (IS_ERR_OR_NULL(chg_psy)) {
-#if IS_ENABLED(CONFIG_OEM_SWITCH_CHARGER)
-		chg_psy = power_supply_get_by_name("primary_chg");
-		if (IS_ERR_OR_NULL(chg_psy)) {
-			pr_err("%s get primary chg psy failed\n", __func__);
-		}
-#else
 		chg_psy = devm_power_supply_get_by_phandle(bm->dev,
 						       "charger");
-#endif
 		pr_err("%s retry to get chg_psy\n", __func__);
 		bs_data->chg_psy = chg_psy;
 	} else {
@@ -1431,18 +1387,6 @@ static void mtk_battery_external_power_changed(struct power_supply *psy)
 
 		if (ret < 0)
 			pr_debug("%s ret: %d\n", __func__, ret);
-
-		if (online.intval) {
-			if (bm->gm1->enable_tmp_intr_suspend != 1) {
-				bm->gm1->enable_tmp_intr_suspend = 1;
-				pr_err("%s: Charging started, set enable_tmp_intr_suspend to 1\n", __func__);
-			}
-		} else {
-			if (bm->gm1->enable_tmp_intr_suspend != 0) {
-				bm->gm1->enable_tmp_intr_suspend = 0;
-				pr_err("%s: Not charging, set enable_tmp_intr_suspend to 0\n", __func__);
-			}
-		}
 
 		if (!online.intval) {
 			bs_data->bat_status = POWER_SUPPLY_STATUS_DISCHARGING;
@@ -1508,10 +1452,10 @@ static void mtk_battery_external_power_changed(struct power_supply *psy)
 		}
 	}
 
-	pr_err("%s event, name:%s online:%d, status:%d, EOC:%d, cur_chr_type:%d old:%d, vbat0:[o:%d n:%d], tmp_intr:%d\n",
+	pr_err("%s event, name:%s online:%d, status:%d, EOC:%d, cur_chr_type:%d old:%d, vbat0:[o:%d n:%d]\n",
 		__func__, psy->desc->name, online.intval, status.intval,
 		bm->b_EOC, cur_chr_type, bm->chr_type,
-		old_vbat0, vbat0.intval, bm->gm1->enable_tmp_intr_suspend);
+		old_vbat0, vbat0.intval);
 
 	bm->chr_type = cur_chr_type;
 }
@@ -1973,14 +1917,7 @@ static int mtk_bm_probe(struct platform_device *pdev)
 
 	kthread_run(battery_manager_routine_thread, bm, "battery_manager_thread");
 
-#if IS_ENABLED(CONFIG_OEM_SWITCH_CHARGER)
-	bm->bs_data.chg_psy = power_supply_get_by_name("primary_chg");
-	if (IS_ERR_OR_NULL(bm->bs_data.chg_psy)) {
-		pr_err("%s get primary chg psy failed\n", __func__);
-	}
-#else
 	bm->bs_data.chg_psy = devm_power_supply_get_by_phandle(&pdev->dev, "charger");
-#endif
 	if (IS_ERR_OR_NULL(bm->bs_data.chg_psy))
 		pr_err("[%s]Fail to get chg_psy!\n", __func__);
 

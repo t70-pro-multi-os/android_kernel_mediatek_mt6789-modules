@@ -66,26 +66,12 @@
 #include "mtk_charger.h"
 #include "mtk_battery.h"
 
-#if IS_ENABLED(CONFIG_OEM_TINNO_CHARGER)
-#include "tinno_charger.h"
-#endif /* CONFIG_OEM_TINNO_CHARGER */
-#if IS_ENABLED(CONFIG_T_PRODUCT_INFO)
-#include "dev_info.h"
-#define CHARGER_BUFF_SIZE 64
-static char chgdev_info[CHARGER_BUFF_SIZE] = {0};
-#endif
-
 struct tag_bootmode {
 	u32 size;
 	u32 tag;
 	u32 bootmode;
 	u32 boottype;
 };
-
-struct timespec64 overcharge_protect_end_time;
-#define OVERCHARGE_PROTECT_TIME 86400
-
-static bool chg_in = false;
 
 static int mtk_charger_force_disable_power_path(struct mtk_charger *info,
 	int idx, bool disable);
@@ -371,72 +357,12 @@ static void mtk_charger_parse_dt(struct mtk_charger *info,
 
 	if (of_property_read_u32(np, "jeita_temp_below_t0_cv", &val) >= 0)
 		info->data.jeita_temp_below_t0_cv = val;
-	else if (of_property_read_u32(np, "jeita-temp-below-t0-cv", &val) >= 0)
+	if (of_property_read_u32(np, "jeita-temp-below-t0-cv", &val) >= 0)
 		info->data.jeita_temp_below_t0_cv = val;
 	else {
 		chr_err("use default JEITA_TEMP_BELOW_T0_CV:%d\n",
 			JEITA_TEMP_BELOW_T0_CV);
 		info->data.jeita_temp_below_t0_cv = JEITA_TEMP_BELOW_T0_CV;
-	}
-
-	if (of_property_read_u32(np, "jeita_temp_above_t4_cc", &val) >= 0)
-		info->data.jeita_temp_above_t4_cc = val;
-	else if (of_property_read_u32(np, "jeita-temp-above-t4-cc", &val) >= 0)
-		info->data.jeita_temp_above_t4_cc = val;
-	else {
-		chr_err("use default JEITA_TEMP_ABOVE_T4_CC:%d\n",
-				JEITA_TEMP_ABOVE_T4_CC);
-		info->data.jeita_temp_above_t4_cc = JEITA_TEMP_ABOVE_T4_CC;
-	}
-
-	if (of_property_read_u32(np, "jeita_temp_t3_to_t4_cc", &val) >= 0)
-		info->data.jeita_temp_t3_to_t4_cc = val;
-	else if (of_property_read_u32(np, "jeita-temp-t3-to-t4-cc", &val) >= 0)
-		info->data.jeita_temp_t3_to_t4_cc = val;
-	else {
-		chr_err("use default JEITA_TEMP_T3_TO_T4_CC:%d\n",
-				JEITA_TEMP_T3_TO_T4_CC);
-		info->data.jeita_temp_t3_to_t4_cc = JEITA_TEMP_T3_TO_T4_CC;
-	}
-
-	if (of_property_read_u32(np, "jeita_temp_t2_to_t3_cc", &val) >= 0)
-		info->data.jeita_temp_t2_to_t3_cc = val;
-	else if (of_property_read_u32(np, "jeita-temp-t2-to-t3-cc", &val) >= 0)
-		info->data.jeita_temp_t2_to_t3_cc = val;
-	else {
-		chr_err("use default JEITA_TEMP_T2_TO_T3_CC:%d\n",
-				JEITA_TEMP_T2_TO_T3_CC);
-		info->data.jeita_temp_t2_to_t3_cc = JEITA_TEMP_T2_TO_T3_CC;
-	}
-
-	if (of_property_read_u32(np, "jeita_temp_t1_to_t2_cc", &val) >= 0)
-		info->data.jeita_temp_t1_to_t2_cc = val;
-	else if (of_property_read_u32(np, "jeita-temp-t1-to-t2-cc", &val) >= 0)
-		info->data.jeita_temp_t1_to_t2_cc = val;
-	else {
-		chr_err("use default JEITA_TEMP_T1_TO_T2_CC:%d\n",
-				JEITA_TEMP_T1_TO_T2_CC);
-		info->data.jeita_temp_t1_to_t2_cc = JEITA_TEMP_T1_TO_T2_CC;
-	}
-
-	if (of_property_read_u32(np, "jeita_temp_t0_to_t1_cc", &val) >= 0)
-		info->data.jeita_temp_t0_to_t1_cc = val;
-	else if (of_property_read_u32(np, "jeita-temp-t0-to-t1-cc", &val) >= 0)
-		info->data.jeita_temp_t0_to_t1_cc = val;
-	else {
-		chr_err("use default JEITA_TEMP_T0_TO_T1_CC:%d\n",
-				JEITA_TEMP_T0_TO_T1_CC);
-		info->data.jeita_temp_t0_to_t1_cc = JEITA_TEMP_T0_TO_T1_CC;
-	}
-
-	if (of_property_read_u32(np, "jeita_temp_below_t0_cc", &val) >= 0)
-		info->data.jeita_temp_below_t0_cc = val;
-	else if (of_property_read_u32(np, "jeita-temp-below-t0-cc", &val) >= 0)
-		info->data.jeita_temp_below_t0_cc = val;
-	else {
-		chr_err("use default JEITA_TEMP_BELOW_T0_CC:%d\n",
-				JEITA_TEMP_BELOW_T0_CC);
-		info->data.jeita_temp_below_t0_cc = JEITA_TEMP_BELOW_T0_CC;
 	}
 
 	if (of_property_read_u32(np, "temp_t4_thres", &val) >= 0)
@@ -619,7 +545,7 @@ static void mtk_charger_parse_dt(struct mtk_charger *info,
 
 	if (of_property_read_u32(np, "ac_charger_current", &val) >= 0)
 		info->data.ac_charger_current = val;
-	else if (of_property_read_u32(np, "ac-charger-current", &val) >= 0)
+	if (of_property_read_u32(np, "ac-charger-current", &val) >= 0)
 		info->data.ac_charger_current = val;
 	else {
 		chr_err("use default AC_CHARGER_CURRENT:%d\n",
@@ -792,13 +718,8 @@ static void mtk_charger_start_timer(struct mtk_charger *info)
 	/* If the timer was already set, cancel it */
 	ret = alarm_try_to_cancel(&info->charger_timer);
 	if (ret < 0) {
-		chr_err("%s: callback was running, wait 10s\n", __func__);
-		msleep(10000);
-		ret = alarm_try_to_cancel(&info->charger_timer);
-		if (ret < 0) {
-			chr_err("%s: callback still running after wait, skip timer\n", __func__);
-			return;
-		}
+		chr_err("%s: callback was running, skip timer\n", __func__);
+		return;
 	}
 
 	ktime_now = ktime_get_boottime();
@@ -993,24 +914,9 @@ void do_sw_jeita_state_machine(struct mtk_charger *info)
 		sw_jeita->cv = 0;
 	}
 
-	if (sw_jeita->sm == TEMP_ABOVE_T4)
-		sw_jeita->cc = info->data.jeita_temp_above_t4_cc;
-	else if (sw_jeita->sm == TEMP_T3_TO_T4)
-		sw_jeita->cc = info->data.jeita_temp_t3_to_t4_cc;
-	else if (sw_jeita->sm == TEMP_T2_TO_T3)
-		sw_jeita->cc = info->data.jeita_temp_t2_to_t3_cc;
-	else if (sw_jeita->sm == TEMP_T1_TO_T2)
-		sw_jeita->cc = info->data.jeita_temp_t1_to_t2_cc;
-	else if (sw_jeita->sm == TEMP_T0_TO_T1)
-		sw_jeita->cc = info->data.jeita_temp_t0_to_t1_cc;
-	else if (sw_jeita->sm == TEMP_BELOW_T0)
-		sw_jeita->cc = info->data.jeita_temp_below_t0_cc;
-	else
-		sw_jeita->cc = 0;
-
-	chr_err("[SW_JEITA]preState:%d newState:%d tmp:%d cv:%d cc:%d\n",
+	chr_err("[SW_JEITA]preState:%d newState:%d tmp:%d cv:%d\n",
 		sw_jeita->pre_sm, sw_jeita->sm, info->battery_temp,
-		sw_jeita->cv, sw_jeita->cc);
+		sw_jeita->cv);
 }
 
 static int mtk_chgstat_notify(struct mtk_charger *info)
@@ -1155,222 +1061,6 @@ static ssize_t ta_type_show(struct device *dev, struct device_attribute *attr,
 
 static DEVICE_ATTR_RO(ta_type);
 
-#if IS_ENABLED(CONFIG_TINNO_QA_TEST_ENABLE)
-extern int tinno_fix_tbat_25;
-static ssize_t tinno_qa_test_show(struct device *dev, struct device_attribute *attr, char *buf)
-{
-	struct mtk_charger *pinfo = dev->driver_data;
-
-	return sprintf(buf, "%s:\n(%d)(%d)(%d)(%d)(%d)(%d)(%d),\n enable_sw_safety_timer(%d)\n fix Tbat(%04x)\n",
-		__func__,
-		pinfo->data.jeita_temp_above_t4_cv ,
-		pinfo->data.jeita_temp_t3_to_t4_cv ,
-		pinfo->data.jeita_temp_t2_to_t3_cv ,
-		pinfo->data.jeita_temp_t1_to_t2_cv ,
-		pinfo->data.jeita_temp_t0_to_t1_cv ,
-		pinfo->data.jeita_temp_below_t0_cv ,
-		pinfo->data.battery_cv ,
-		pinfo->enable_sw_safety_timer ,
-		tinno_fix_tbat_25
-		);
-}
-static ssize_t tinno_qa_test_store(struct device *dev, struct device_attribute *attr,
-				   const char *buf, size_t size)
-{
-	struct mtk_charger *pinfo = dev->driver_data;
-	unsigned int reg = 0;
-
-	if (buf != NULL && size != 0) {
-		if(kstrtouint(buf, 16, &reg) == 0) {
-			if(reg == 0x01){
-				pinfo->data.jeita_temp_above_t4_cv = 4100000;
-				pinfo->data.jeita_temp_t3_to_t4_cv = 4100000;
-				pinfo->data.jeita_temp_t2_to_t3_cv = 4100000;
-				pinfo->data.jeita_temp_t1_to_t2_cv = 4100000;
-				pinfo->data.jeita_temp_t0_to_t1_cv = 4100000;
-				pinfo->data.jeita_temp_below_t0_cv = 4100000;
-
-				pinfo->data.battery_cv = 4100000;
-
-				pinfo->enable_sw_safety_timer = false;
-
-				tinno_fix_tbat_25 = 0xFFFF;//FIX BAT TEMP TO 25
-			}
-		}
-	}
-	return size;
-}
-
-static DEVICE_ATTR_RW(tinno_qa_test);
-#endif
-
-#ifdef TARGET_BUILD_MINI_VERSION
-bool mini_soc_limit_enable = true;
-extern int battery_get_embedded_sel(struct mtk_charger * info);
-static ssize_t mini_soc_limit_show(struct device *dev, struct device_attribute *attr, char *buf)
-{
-	pr_err("[Charger] %s:%d\n",__func__,mini_soc_limit_enable);
-
-	return sprintf(buf, "%d\n",mini_soc_limit_enable);
-}
-static ssize_t mini_soc_limit_store(struct device *dev, struct device_attribute *attr,
-				   const char *buf, size_t size)
-{
-	unsigned int reg = 0;
-	struct mtk_charger *pinfo = dev->driver_data;
-
-	if (buf != NULL && size != 0) {
-		if(kstrtouint(buf, 16, &reg) == 0) {
-			if(reg == 0x01)
-				mini_soc_limit_enable = true;
-			else
-				mini_soc_limit_enable = false;
-		}
-	}
-
-	_wake_up_charger(pinfo);
-
-	return size;
-}
-static DEVICE_ATTR_RW(mini_soc_limit);
-#endif
-
-#ifdef TINNO_BUILD_GCF
-static ssize_t gcf_limit_enable_show(struct device *dev, struct device_attribute *attr, char *buf)
-{
-	struct mtk_charger *pinfo = dev->driver_data;
-	pr_err("[Charger] %s:%d\n",__func__, pinfo->chg1_dev->gcf_val);
-
-	return sprintf(buf, "%d\n", pinfo->chg1_dev->gcf_val);
-}
-static ssize_t gcf_limit_enable_store(struct device *dev, struct device_attribute *attr,
-				   const char *buf, size_t size)
-{
-	unsigned int reg = 0;
-	struct mtk_charger *pinfo = dev->driver_data;
-
-	pr_err("[Charger] %s\n",__func__);
-
-	if (buf != NULL && size != 0) {
-		if(kstrtouint(buf, 16, &reg) == 0) {
-			if(reg == 0x01)
-				pinfo->chg1_dev->gcf_val = true;
-			else
-				pinfo->chg1_dev->gcf_val = false;
-		}
-	}
-
-	return size;
-}
-
-static DEVICE_ATTR_RW(gcf_limit_enable);
-#endif
-
-bool charge_now_enable = false;
-bool reduce_aging_enable = false;
-static ssize_t reduce_aging_enable_show(struct device *dev, struct device_attribute *attr, char *buf)
-{
-
-	pr_err("[Charger] %s:%d\n",__func__, reduce_aging_enable);
-
-	return sprintf(buf, "%d\n", reduce_aging_enable);
-}
-
-static ssize_t reduce_aging_enable_store(struct device *dev, struct device_attribute *attr,
-		const char *buf, size_t size)
-{
-	unsigned int reg = 0;
-	struct mtk_charger *pinfo = dev->driver_data;
-
-	pr_err("[Charger] %s\n",__func__);
-
-	if (buf != NULL && size != 0) {
-		if(kstrtouint(buf, 16, &reg) == 0) {
-			if(reg == 0x01)
-				reduce_aging_enable = true;
-			else {
-				reduce_aging_enable = false;
-				charge_now_enable = false;
-			}
-		}
-	}
-
-	_wake_up_charger(pinfo);
-
-	return size;
-}
-
-static DEVICE_ATTR_RW(reduce_aging_enable);
-
-bool overcharge_protect_enable = false;
-static ssize_t overcharge_protect_enable_show(struct device *dev, struct device_attribute *attr, char *buf)
-{
-
-	pr_err("[Charger] %s:%d\n",__func__, overcharge_protect_enable);
-
-	return sprintf(buf, "%d\n", overcharge_protect_enable);
-}
-static ssize_t overcharge_protect_enable_store(struct device *dev, struct device_attribute *attr,
-		const char *buf, size_t size)
-{
-	unsigned int reg = 0;
-	struct mtk_charger *pinfo = dev->driver_data;
-	struct timespec64 time_now;
-	ktime_t ktime_now;
-
-	pr_err("[Charger] %s\n",__func__);
-	ktime_now = ktime_get_boottime();
-	time_now = ktime_to_timespec64(ktime_now);
-
-	if (buf != NULL && size != 0) {
-		if(kstrtouint(buf, 16, &reg) == 0) {
-			if(reg == 0x01) {
-				overcharge_protect_enable = true;
-				overcharge_protect_end_time.tv_sec = time_now.tv_sec + OVERCHARGE_PROTECT_TIME;
-			} else {
-				overcharge_protect_enable = false;
-				overcharge_protect_end_time.tv_sec = time_now.tv_sec + OVERCHARGE_PROTECT_TIME;
-				charge_now_enable = false;
-			}
-		}
-	}
-
-	_wake_up_charger(pinfo);
-
-	return size;
-}
-
-static DEVICE_ATTR_RW(overcharge_protect_enable);
-
-static ssize_t charge_now_enable_show(struct device *dev, struct device_attribute *attr, char *buf)
-{
-	pr_err("[Charger] %s:%d\n",__func__, charge_now_enable);
-
-	return sprintf(buf, "%d\n", charge_now_enable);
-}
-static ssize_t charge_now_enable_store(struct device *dev, struct device_attribute *attr,
-		const char *buf, size_t size)
-{
-	unsigned int reg = 0;
-	struct mtk_charger *pinfo = dev->driver_data;
-
-	pr_err("[Charger] %s\n",__func__);
-
-	if (buf != NULL && size != 0) {
-		if(kstrtouint(buf, 16, &reg) == 0) {
-			if(reg == 0x01)
-				charge_now_enable = true;
-			else
-				charge_now_enable = false;
-		}
-	}
-
-	_wake_up_charger(pinfo);
-
-	return size;
-}
-
-static DEVICE_ATTR_RW(charge_now_enable);
 
 static ssize_t Pump_Express_show(struct device *dev,
 				 struct device_attribute *attr, char *buf)
@@ -2886,58 +2576,13 @@ static void charger_check_status(struct mtk_charger *info)
 	int temperature;
 	struct battery_thermal_protection_data *thermal;
 	int uisoc = 0;
-	struct timespec64 time_now;
-	ktime_t  ktime_now;
 
 	if (get_charger_type(info) == POWER_SUPPLY_TYPE_UNKNOWN)
 		return;
 
 	temperature = info->battery_temp;
 	thermal = &info->thermal;
-#if IS_ENABLED(CONFIG_TINNO_BATTERY_ID_CHECK_SUPPORT)
-	if (check_battery_id() == false)
-	{
-		charging = false;
-		goto stop_charging;
-	}
-#endif
 	uisoc = get_uisoc(info);
-#ifdef TARGET_BUILD_MINI_VERSION
-	if ((uisoc >= 85) && (mini_soc_limit_enable == true))
-	{
-		chr_err("TARGET_BUILD_MINI_VERSION ,soc >= 85 stop charging!!\n");
-		charging = false;
-		goto stop_charging;
-	} else
-		chr_err("TARGET_BUILD_MINI_VERSION ,allow charging!!\n");
-#endif
-
-	if ((uisoc >= 80 ) && (reduce_aging_enable == true))
-	{
-		if (charge_now_enable == false) {
-			chr_err("AGING TEST ,soc >= 80 stop charging!!\n");
-			charging = false;
-			goto stop_charging;
-		}
-	} else
-		chr_err("AGING TEST,allow charging!!\n");
-
-	ktime_now = ktime_get_boottime();
-	time_now = ktime_to_timespec64(ktime_now);
-
-	if (overcharge_protect_enable == true && overcharge_protect_end_time.tv_sec <= time_now.tv_sec)
-	{
-		if (charge_now_enable == false && uisoc >= 80) {
-			chr_err("overcharge protect stop charging!!\n");
-			charging = false;
-			_mtk_enable_charging(info, charging);
-			goto stop_charging;
-		} else
-			chr_err("overcharge protect,allow charging!!\n");
-	} else
-		chr_err("overcharge protect,allow charging!!\n");
-
-	chr_err("overcharge_protect_end_time.tv_sec = %lld, time_now.tv_sec = %lld\n", overcharge_protect_end_time.tv_sec, time_now.tv_sec);
 
 	info->setting.vbat_mon_en = true;
 	if (info->enable_sw_jeita == true || info->enable_vbat_mon != true ||
@@ -3082,10 +2727,6 @@ static bool charger_init_algo(struct mtk_charger *info)
 			, __func__);
 		return false;
 	}
-
-#ifdef TINNO_BUILD_GCF
-	info->chg1_dev->gcf_val = true;
-#endif
 
 	chr_err("%s, start current_selector init flow: %s\n", __func__, info->curr_select_name);
 	if (strcmp(info->curr_select_name, "current_selector_master") == 0)
@@ -3327,7 +2968,6 @@ static int mtk_charger_plug_out(struct mtk_charger *info)
 	int i;
 
 	chr_err("%s\n", __func__);
-	chg_in = false;
 	info->chr_type = POWER_SUPPLY_TYPE_UNKNOWN;
 	info->charger_thread_polling = false;
 	info->dpdmov_stat = false;
@@ -3356,8 +2996,6 @@ static int mtk_charger_plug_out(struct mtk_charger *info)
 	charger_dev_set_mivr(info->chg1_dev, info->data.min_charger_voltage);
 	charger_dev_plug_out(info->chg1_dev);
 	mtk_charger_force_disable_power_path(info, CHG1_SETTING, true);
-	overcharge_protect_end_time.tv_sec = 0;
-	charge_now_enable = false;
 
 	if (info->enable_vbat_mon)
 		charger_dev_enable_6pin_battery_charging(info->chg1_dev, false);
@@ -3372,8 +3010,6 @@ static int mtk_charger_plug_in(struct mtk_charger *info,
 	struct chg_alg_device *alg;
 	struct chg_alg_notify notify;
 	int i, vbat;
-	struct timespec64 time_now;
-	ktime_t ktime_now;
 
 	chr_debug("%s\n",
 		__func__);
@@ -3393,10 +3029,6 @@ static int mtk_charger_plug_in(struct mtk_charger *info,
 	chr_err("mtk_is_charger_on plug in, type:%d\n", chr_type);
 
 	vbat = get_battery_voltage(info);
-
-	ktime_now = ktime_get_boottime();
-	time_now = ktime_to_timespec64(ktime_now);
-	overcharge_protect_end_time.tv_sec = time_now.tv_sec + OVERCHARGE_PROTECT_TIME;
 
 	notify.evt = EVT_PLUG_IN;
 	notify.value = 0;
@@ -3472,25 +3104,21 @@ static void kpoc_power_off_check(struct mtk_charger *info)
 	/* 9 = LOW_POWER_OFF_CHARGING_BOOT */
 	if (boot_mode == 8 || boot_mode == 9) {
 		vbus = get_vbus(info);
-		if (vbus >= 0 && vbus < 2500) {
-			msleep(1000); //prevent false shutdown from vbus transient drop
-			vbus = get_vbus(info);
-			if (vbus >= 0 && vbus < 2500 && !mtk_is_charger_on(info) &&
-				!info->ta_hardreset) {
-				chr_err("Unplug Charger/USB in KPOC mode, vbus=%d, shutdown prepare\n", vbus);
-				charger_send_kpoc_uevent(info);
-				while (1) { // Wait 200 sec for userspace shutdown before kernel power off
-					if (counter >= 200) {
-						chr_err("%s, wait too long kernel power off\n", __func__);
-						kernel_power_off();
-						break;
-					}
-					msleep(1000);
-					counter++;
-				}
-			}
+		if (vbus >= 0 && vbus < 2500 && !mtk_is_charger_on(info) &&
+			!info->ta_hardreset) {
+			chr_err("Unplug Charger/USB in KPOC mode, vbus=%d, shutdown prepare\n", vbus);
 			charger_send_kpoc_uevent(info);
+			while (1) { // Wait 200 sec for userspace shutdown before kernel power off
+				if (counter >= 200) {
+					chr_err("%s, wait too long kernel power off\n", __func__);
+					kernel_power_off();
+					break;
+				}
+				msleep(1000);
+				counter++;
+			}
 		}
+		charger_send_kpoc_uevent(info);
 	}
 }
 
@@ -3524,17 +3152,6 @@ static void charger_status_check(struct mtk_charger *info)
 	}
 	if (charging != info->is_charging)
 		power_supply_changed(info->psy1);
-
-	if(online.intval){
-		if((!chg_in)&&(status.intval== POWER_SUPPLY_STATUS_CHARGING)) {
-			chg_in = true;
-			power_supply_changed(info->psy1);
-		} else if ((chg_in)&&(status.intval == POWER_SUPPLY_STATUS_NOT_CHARGING)) {
-			chg_in = false;
-			power_supply_changed(info->psy1);
-		}
-	}
-
 	info->is_charging = charging;
 }
 
@@ -3872,34 +3489,6 @@ static int mtk_charger_setup_files(struct platform_device *pdev)
 	if (ret)
 		goto _out;
 
-#ifdef TINNO_BUILD_GCF
-	ret = device_create_file(&(pdev->dev), &dev_attr_gcf_limit_enable);
-	if (ret)
-		goto _out;
-#endif
-#ifdef TARGET_BUILD_MINI_VERSION
-	ret = device_create_file(&(pdev->dev), &dev_attr_mini_soc_limit);
-	if (ret)
-		goto _out;
-#endif
-#if IS_ENABLED(CONFIG_TINNO_QA_TEST_ENABLE)
-	ret = device_create_file(&(pdev->dev), &dev_attr_tinno_qa_test);
-	if (ret)
-		goto _out;
-#endif
-
-	ret = device_create_file(&(pdev->dev), &dev_attr_reduce_aging_enable);
-	if (ret)
-		goto _out;
-
-	ret = device_create_file(&(pdev->dev), &dev_attr_overcharge_protect_enable);
-	if (ret)
-		goto _out;
-
-	ret = device_create_file(&(pdev->dev), &dev_attr_charge_now_enable);
-	if (ret)
-		goto _out;
-
 	battery_dir = proc_mkdir("mtk_battery_cmd", NULL);
 	if (!battery_dir) {
 		chr_err("%s: mkdir /proc/mtk_battery_cmd failed\n", __func__);
@@ -3965,30 +3554,6 @@ void mtk_charger_get_atm_mode(struct mtk_charger *info)
 end:
 	chr_err("%s: atm_enabled = %d\n", __func__, info->atm_enabled);
 }
-
-#if IS_ENABLED(CONFIG_T_PRODUCT_INFO)
-int get_switch_charger_info(struct mtk_charger *info)
-{
-	int ret = 0;
-	union power_supply_propval switch_charger = {0};
-	struct power_supply *chg_psy = NULL;
-
-	chg_psy = power_supply_get_by_name("primary_chg");
-
-	if (IS_ERR_OR_NULL(chg_psy))
-		chr_err("%s Couldn't get chg_psy\n", __func__);
-	else {
-		ret = power_supply_get_property(chg_psy,
-					POWER_SUPPLY_PROP_MANUFACTURER, &switch_charger);
-		if (ret < 0)
-			snprintf(chgdev_info, CHARGER_BUFF_SIZE, "Unknow\n");
-		else
-			snprintf(chgdev_info, CHARGER_BUFF_SIZE, "%s\n", switch_charger.strval);
-	}
-
-	return 0;
-}
-#endif
 
 static int psy_charger_property_is_writeable(struct power_supply *psy,
 					       enum power_supply_property psp)
@@ -4725,11 +4290,6 @@ static int mtk_charger_probe(struct platform_device *pdev)
 		mtk_charger_force_disable_power_path(info, CHG1_SETTING, true);
 
 	kthread_run(charger_routine_thread, info, "charger_thread");
-
-#if IS_ENABLED(CONFIG_T_PRODUCT_INFO)
-	get_switch_charger_info(info);
-	FULL_PRODUCT_DEVICE_INFO(ID_CHARGECHIP, chgdev_info);
-#endif
 
 	return 0;
 }

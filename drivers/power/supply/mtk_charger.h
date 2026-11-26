@@ -162,14 +162,6 @@ struct battery_thermal_protection_data {
 #define JEITA_TEMP_T1_TO_T2_CV	4240000
 #define JEITA_TEMP_T0_TO_T1_CV	4040000
 #define JEITA_TEMP_BELOW_T0_CV	4040000
-
-#define JEITA_TEMP_ABOVE_T4_CC	0
-#define JEITA_TEMP_T3_TO_T4_CC	1500000
-#define JEITA_TEMP_T2_TO_T3_CC	2000000
-#define JEITA_TEMP_T1_TO_T2_CC	800000
-#define JEITA_TEMP_T0_TO_T1_CC	0
-#define JEITA_TEMP_BELOW_T0_CC	0
-
 #define TEMP_T4_THRES  50
 #define TEMP_T4_THRES_MINUS_X_DEGREE 47
 #define TEMP_T3_THRES  45
@@ -208,7 +200,6 @@ struct sw_jeita_data {
 	int sm;
 	int pre_sm;
 	int cv;
-	int cc;
 	bool charging;
 	bool error_recovery_flag;
 };
@@ -261,13 +252,6 @@ struct charger_custom_data {
 	int jeita_temp_t1_to_t2_cv;
 	int jeita_temp_t0_to_t1_cv;
 	int jeita_temp_below_t0_cv;
-	int jeita_temp_above_t4_cc;
-	int jeita_temp_t3_to_t4_cc;
-	int jeita_temp_t2_to_t3_cc;
-	int jeita_temp_t1_to_t2_cc;
-	int jeita_temp_t0_to_t1_cc;
-	int jeita_temp_below_t0_cc;
-
 	int temp_t4_thres;
 	int temp_t4_thres_minus_x_degree;
 	int temp_t3_thres;
@@ -536,9 +520,6 @@ struct mtk_charger {
 	/* battery control (bc) */
 	bool bc_enable;
 	bool bc_disable_charging;
-#if IS_ENABLED(CONFIG_OEM_TINNO_CHARGER)
-	int ext_chr_type;
-#endif /* CONFIG_OEM_TINNO_CHARGER */
 };
 
 static inline int mtk_chg_alg_notify_call(struct mtk_charger *info,

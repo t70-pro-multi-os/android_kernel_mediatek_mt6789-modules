@@ -330,11 +330,4 @@ config CHARGER_SGM41516D
 	  Set to Yes if SGM41516D is used.
 
 
-config TINNO_BATTERY_ID_CHECK_SUPPORT
-	tristate "Battery Driver for Battery ID check"
-	help
-	  Set Y or M to select this feature
-	  TINNO Battery ID check.
-
-
 source "$(KCONFIG_EXT_PREFIX)drivers/power/supply/ufcs/Kconfig"

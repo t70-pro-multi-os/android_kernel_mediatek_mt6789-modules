@@ -197,29 +197,17 @@ static bool select_charging_current_limit(struct mtk_charger *info,
 
 	if (info->chr_type == POWER_SUPPLY_TYPE_USB &&
 	    info->usb_type == POWER_SUPPLY_USB_TYPE_SDP) {
-#ifdef TINNO_BUILD_GCF
-		chr_err("[charger] TINNO_BUILD_GCF,USB charging current = 0 \n");
-		pdata->input_current_limit = 0;
-		pdata->charging_current_limit = 0;	/* it can be larger */
-#else
 		pdata->input_current_limit =
 				info->data.usb_charger_current;
 		/* it can be larger */
 		pdata->charging_current_limit =
 				info->data.usb_charger_current;
-#endif
 		is_basic = true;
 	} else if (info->chr_type == POWER_SUPPLY_TYPE_USB_CDP) {
-#ifdef TINNO_BUILD_GCF
-		chr_err("[charger] TINNO_BUILD_GCF,CDP charging current = 0\n");
-		pdata->input_current_limit = 0;
-		pdata->charging_current_limit = 0;
-#else
 		pdata->input_current_limit =
 			info->data.charging_host_charger_current;
 		pdata->charging_current_limit =
 			info->data.charging_host_charger_current;
-#endif
 		is_basic = true;
 
 	} else if (info->chr_type == POWER_SUPPLY_TYPE_USB_DCP) {
@@ -296,21 +284,9 @@ static bool select_charging_current_limit(struct mtk_charger *info,
 			&& info->chr_type == POWER_SUPPLY_TYPE_USB)
 			chr_debug("USBIF & STAND_HOST skip current check\n");
 		else {
-			/*if (info->sw_jeita.sm == TEMP_T0_TO_T1) {
+			if (info->sw_jeita.sm == TEMP_T0_TO_T1) {
 				pdata->input_current_limit = 500000;
 				pdata->charging_current_limit = 350000;
-			}*/
-			if (info->chr_type == POWER_SUPPLY_TYPE_USB &&
-				info->usb_type == POWER_SUPPLY_USB_TYPE_SDP) {
-#ifdef TINNO_BUILD_GCF
-				pdata->input_current_limit = 0;
-				pdata->charging_current_limit = 0;
-#else
-				pdata->input_current_limit = info->data.usb_charger_current;
-				pdata->charging_current_limit = info->data.usb_charger_current;
-#endif
-			} else {
-				pdata->charging_current_limit = info->sw_jeita.cc;
 			}
 		}
 	}
@@ -441,7 +417,6 @@ done:
 			pdata->input_current_limit, aicr1_min);
 		is_basic = true;
 	}
-
 	/* For TC_018, pleasae don't modify the format */
 	chr_err("m:%d chg1:%d,%d,%d,%d chg2:%d,%d,%d,%d dvchg1:%d sc:%d %d %d type:%d:%d usb_unlimited:%d usbif:%d usbsm:%d ii:%d,%d aicl:%d atm:%d bm:%d b:%d\n",
 		info->config,

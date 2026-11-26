@@ -34,21 +34,6 @@
 #include <mt-plat/aee.h>
 #endif
 
-#if IS_ENABLED(CONFIG_TINNO_BATTERY_ID_CHECK_SUPPORT)
-#include "cust_battery_para.h"
-#endif
-#if IS_ENABLED(CONFIG_TINNO_QA_TEST_ENABLE)
-int tinno_fix_tbat_25 = 0;
-EXPORT_SYMBOL(tinno_fix_tbat_25);
-#endif
-#if IS_ENABLED(CONFIG_T_PRODUCT_INFO)
-#include "dev_info.h"
-#define BAT_BUFF_SIZE 64
-#define YOUTELI "UTL_47k"
-#define FENGHUA "FH_100k"
-#define BAT_TYPICAL_CAP 7500
-static char batdev_info[BAT_BUFF_SIZE] = {0};
-#endif
 
 struct mtk_battery *gmb;
 
@@ -165,120 +150,10 @@ bool is_algo_active(struct mtk_battery *gm)
 	return gm->algo.active;
 }
 
-#if IS_ENABLED(CONFIG_TINNO_BATTERY_ID_CHECK_SUPPORT)
-bool check_battery_id(void)
-{
-	int bat_id_valtage = 0, ret = 0;
-
-	ret = gauge_get_property(gmb, GAUGE_PROP_PMIC_BATTERY_ID, &bat_id_valtage);
-	if (ret < 0) {
-		bm_err(gmb, "[%s] gauge_get_property failed\n", __func__);
-		return false;
-	}
-
-	if(BATTER_ID_0_VOLTAGE != 0
-		&& bat_id_valtage >= (BATTER_ID_0_VOLTAGE - BATTER_ID_VOLTAGE_TOLERANCE)
-		&& bat_id_valtage <= (BATTER_ID_0_VOLTAGE + BATTER_ID_VOLTAGE_TOLERANCE))
-	{
-		bm_err(gmb, "[BATTER_ID_0] bat_id_valtage = %d(mV)\n",bat_id_valtage);
-		return true;
-	}
-	else if(BATTER_ID_1_VOLTAGE != 0
-		&& bat_id_valtage >= (BATTER_ID_1_VOLTAGE - BATTER_ID_VOLTAGE_TOLERANCE)
-		&& bat_id_valtage <= (BATTER_ID_1_VOLTAGE + BATTER_ID_VOLTAGE_TOLERANCE))
-	{
-		bm_err(gmb, "[BATTER_ID_1] bat_id_valtage = %d(mV)\n",bat_id_valtage);
-		return true;
-	}
-	else if(BATTER_ID_2_VOLTAGE != 0
-		&& bat_id_valtage >= (BATTER_ID_2_VOLTAGE - BATTER_ID_VOLTAGE_TOLERANCE)
-		&& bat_id_valtage <= (BATTER_ID_2_VOLTAGE + BATTER_ID_VOLTAGE_TOLERANCE))
-	{
-		bm_err(gmb, "[BATTER_ID_2] bat_id_valtage = %d(mV)\n",bat_id_valtage);
-		return true;
-	}else if(BATTER_ID_3_VOLTAGE != 0
-		&& bat_id_valtage >= (BATTER_ID_3_VOLTAGE - BATTER_ID_VOLTAGE_TOLERANCE)
-		&& bat_id_valtage <= (BATTER_ID_3_VOLTAGE + BATTER_ID_VOLTAGE_TOLERANCE))
-	{
-		bm_err(gmb, "[BATTER_ID_3] bat_id_valtage = %d(mV)\n",bat_id_valtage);
-		return true;
-	}else
-	{
-		bm_err(gmb, "[BATTER_ID]bat_id_valtage = %d(mV), Battery ID error, stop charging!!\n",bat_id_valtage);
-		return false;
-	}
-}
-EXPORT_SYMBOL(check_battery_id);
-
-int fgauge_get_profile_id(struct mtk_battery *gm)
-{
-	int id_volt = 0;
-	int ret = 0;
-
-	ret = gauge_get_property(gm, GAUGE_PROP_PMIC_BATTERY_ID, &id_volt);
-	if (ret < 0) {
-		bm_err(gm, "[%s] gauge_get_property failed\n", __func__);
-		return ret;
-	}
-
-	bm_err(gm, "[%s]battery_id_voltage is %d\n", __func__, id_volt);
-
-	if(BATTER_ID_0_VOLTAGE != 0
-		&& id_volt >= (BATTER_ID_0_VOLTAGE - BATTER_ID_VOLTAGE_TOLERANCE)
-		&& id_volt <= (BATTER_ID_0_VOLTAGE + BATTER_ID_VOLTAGE_TOLERANCE))
-	{
-		gm->battery_id = 0;
-	}
-	else if(BATTER_ID_1_VOLTAGE != 0
-		&& id_volt >= (BATTER_ID_1_VOLTAGE - BATTER_ID_VOLTAGE_TOLERANCE)
-		&& id_volt <= (BATTER_ID_1_VOLTAGE + BATTER_ID_VOLTAGE_TOLERANCE))
-	{
-		gm->battery_id = 1;
-	}
-	else if(BATTER_ID_2_VOLTAGE != 0
-		&& id_volt >= (BATTER_ID_2_VOLTAGE - BATTER_ID_VOLTAGE_TOLERANCE)
-		&& id_volt <= (BATTER_ID_2_VOLTAGE + BATTER_ID_VOLTAGE_TOLERANCE))
-	{
-		gm->battery_id = 2;
-	}else if(BATTER_ID_3_VOLTAGE != 0
-		&& id_volt >= (BATTER_ID_3_VOLTAGE - BATTER_ID_VOLTAGE_TOLERANCE)
-		&& id_volt <= (BATTER_ID_3_VOLTAGE + BATTER_ID_VOLTAGE_TOLERANCE))
-	{
-		gm->battery_id = 3;
-	}else
-	{
-		bm_err(gm, "bat_id_valtage out of range[0-3], aovid Array out of bounds, default 0\n");
-		gm->battery_id = 0;
-	}
-
-	bm_err(gm, "[%s]Battery id (%d)\n", __func__, gm->battery_id);
-	return gm->battery_id;
-}
-#else
 int fgauge_get_profile_id(struct mtk_battery *gm)
 {
 	return gm->battery_id;
 }
-#endif
-
-int get_gauge_vbus(void)
-{
-	int gauge_vbus;
-	int ret;
-
-	ret = gauge_get_property(gmb, GAUGE_PROP_PMIC_VBUS, &gauge_vbus);
-	if (ret < 0) {
-		bm_err(gmb, "[%s] gauge_get_property failed\n", __func__);
-		return ret;
-	}
-
-	gauge_vbus = gauge_vbus * 10;//adc read *10
-	bm_err(gmb, "[%s] gauge_get_property vbus = %d\n", __func__, gauge_vbus);
-
-	return gauge_vbus;
-
-}
-EXPORT_SYMBOL(get_gauge_vbus);
 
 int get_iavg_gap(struct mtk_battery *gm)
 {
@@ -989,14 +864,6 @@ int force_get_tbat(struct mtk_battery *gm, bool update)
 		return gm->fixed_bat_tmp;
 	}
 
-#if IS_ENABLED(CONFIG_TINNO_QA_TEST_ENABLE)
-	if(tinno_fix_tbat_25 == 0xFFFF)
-	{
-		gm->tbat_precise = 250;
-		return 25;
-	}
-#endif
-
 	if (update == true || gm->no_prop_timeout_control) {
 		bat_temperature_val = force_get_tbat_internal(gm);
 		prop_control->val[prop_map] = bat_temperature_val;
@@ -1018,10 +885,6 @@ int force_get_tbat(struct mtk_battery *gm, bool update)
 
 	if (bat_temperature_val == -EHOSTDOWN)
 		return gm->battery_temp;
-#ifdef TINNO_BUILD_GCF
-	gm->tbat_precise = 250;
-	bat_temperature_val = 25;
-#endif
 
 	return bat_temperature_val;
 }
@@ -1216,44 +1079,23 @@ void fg_custom_init_from_header(struct mtk_battery *gm)
 	fg_cust_data->zcv_car_gap_percentage = ZCV_CAR_GAP_PERCENTAGE;
 
 	/* dod_init */
-#ifdef TARGET_BUILD_MINI_VERSION
-	fg_cust_data->swocv_oldocv_diff_emb = 0;
-	fg_cust_data->hwocv_swocv_diff = 1800;
-	fg_cust_data->swocv_oldocv_diff = 0;
-	fg_cust_data->swocv_oldocv_diff_chr = 0;
-	fg_cust_data->hwocv_oldocv_diff = 0;
-	fg_cust_data->hwocv_oldocv_diff_chr = 0;
-	fg_cust_data->vbat_oldocv_diff = 0;
-	fg_cust_data->vir_oldocv_diff_emb = 0;
-	fg_cust_data->vir_oldocv_diff_emb_lt = 0;
-	fg_cust_data->tnew_told_pon_diff = 20;
-	gm->ext_hwocv_swocv = 1800;
-#else
-	fg_cust_data->swocv_oldocv_diff_emb = SWOCV_OLDOCV_DIFF_EMB;
-	fg_cust_data->hwocv_swocv_diff = HWOCV_SWOCV_DIFF;
-	fg_cust_data->swocv_oldocv_diff = SWOCV_OLDOCV_DIFF;
-	fg_cust_data->swocv_oldocv_diff_chr = SWOCV_OLDOCV_DIFF_CHR;
 	fg_cust_data->hwocv_oldocv_diff = HWOCV_OLDOCV_DIFF;
 	fg_cust_data->hwocv_oldocv_diff_chr = HWOCV_OLDOCV_DIFF_CHR;
-	fg_cust_data->vbat_oldocv_diff = VBAT_OLDOCV_DIFF;
-	fg_cust_data->vir_oldocv_diff_emb = VIR_OLDOCV_DIFF_EMB;
-	fg_cust_data->vir_oldocv_diff_emb_lt = VIR_OLDOCV_DIFF_EMB_LT;
-	fg_cust_data->tnew_told_pon_diff = TNEW_TOLD_PON_DIFF;
-	gm->ext_hwocv_swocv = EXT_HWOCV_SWOCV;
-#endif
-	bm_err(gm, "[%s] PSEUDO100: %d, CHECK_DOD_INIT_HEADERS: %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d\n",
-		__func__, fg_cust_data->charge_pseudo_full_level,
-		fg_cust_data->swocv_oldocv_diff_emb, fg_cust_data->hwocv_swocv_diff, fg_cust_data->swocv_oldocv_diff,
-		fg_cust_data->swocv_oldocv_diff_chr, fg_cust_data->hwocv_oldocv_diff, fg_cust_data->hwocv_oldocv_diff_chr,
-		fg_cust_data->vbat_oldocv_diff, fg_cust_data->vir_oldocv_diff_emb, fg_cust_data->vir_oldocv_diff_emb_lt,
-		fg_cust_data->tnew_told_pon_diff, gm->ext_hwocv_swocv);
-
+	fg_cust_data->hwocv_swocv_diff = HWOCV_SWOCV_DIFF;
 	fg_cust_data->hwocv_swocv_diff_lt = HWOCV_SWOCV_DIFF_LT;
 	fg_cust_data->hwocv_swocv_diff_lt_temp = HWOCV_SWOCV_DIFF_LT_TEMP;
+	fg_cust_data->swocv_oldocv_diff = SWOCV_OLDOCV_DIFF;
+	fg_cust_data->swocv_oldocv_diff_chr = SWOCV_OLDOCV_DIFF_CHR;
+	fg_cust_data->vbat_oldocv_diff = VBAT_OLDOCV_DIFF;
+	fg_cust_data->swocv_oldocv_diff_emb = SWOCV_OLDOCV_DIFF_EMB;
+	fg_cust_data->vir_oldocv_diff_emb = VIR_OLDOCV_DIFF_EMB;
+	fg_cust_data->vir_oldocv_diff_emb_lt = VIR_OLDOCV_DIFF_EMB_LT;
 	fg_cust_data->vir_oldocv_diff_emb_tmp = VIR_OLDOCV_DIFF_EMB_TMP;
 
 	fg_cust_data->pmic_shutdown_time = UNIT_TRANS_60 * PMIC_SHUTDOWN_TIME;
+	fg_cust_data->tnew_told_pon_diff = TNEW_TOLD_PON_DIFF;
 	fg_cust_data->tnew_told_pon_diff2 = TNEW_TOLD_PON_DIFF2;
+	gm->ext_hwocv_swocv = EXT_HWOCV_SWOCV;
 	gm->ext_hwocv_swocv_lt = EXT_HWOCV_SWOCV_LT;
 	gm->ext_hwocv_swocv_lt_temp = EXT_HWOCV_SWOCV_LT_TEMP;
 
@@ -3351,37 +3193,6 @@ void fg_drv_thread_hrtimer_init(struct mtk_battery *gm)
 	hrtimer_start(&gm->fg_hrtimer, ktime, HRTIMER_MODE_REL);
 }
 
-#if IS_ENABLED(CONFIG_T_PRODUCT_INFO)
-int get_battery_info(struct mtk_battery *gm)
-{
-	int cap = 0, vol = 0;
-
-	vol = gauge_get_int_property(gm, GAUGE_PROP_BATTERY_VOLTAGE);
-	if(vol < 0){
-		bm_err(gm, "[%s] get voltage info fail\n", __func__);
-		return -1;
-	}
-
-#ifdef BAT_TYPICAL_CAP
-	cap = BAT_TYPICAL_CAP;
-#else
-	cap = gm->fg_table_cust_data.fg_profile[gm->battery_id].q_max;
-#endif
-
-	if(gm->battery_id == 0){
-		snprintf(batdev_info, BAT_BUFF_SIZE, "%s:Full:%dmAh,volt_now = %dmV\n",
-			YOUTELI, cap, vol);
-	}else if(gm->battery_id == 2){
-		snprintf(batdev_info, BAT_BUFF_SIZE, "%s:Full:%dmAh,volt_now = %dmV\n",
-			FENGHUA, cap, vol);
-	}else{
-		snprintf(batdev_info, BAT_BUFF_SIZE, "Unknow\n");
-	}
-
-	return 0;
-}
-#endif
-
 /* ============================================================ */
 /* alarm timer handler */
 /* ============================================================ */
@@ -3660,11 +3471,6 @@ int battery_init(struct platform_device *pdev)
 		battery_algo_init(gm);
 		bm_err(gm, "[%s]: enable Kernel mode Gauge\n", __func__);
 	}
-
-#if IS_ENABLED(CONFIG_T_PRODUCT_INFO)
-	get_battery_info(gm);
-	FULL_PRODUCT_DEVICE_INFO(ID_BATTERY, batdev_info);
-#endif
 
 	return 0;
 }

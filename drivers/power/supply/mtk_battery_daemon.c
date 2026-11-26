@@ -5578,14 +5578,10 @@ static void sw_iavg_init(struct mtk_battery *gm)
 
 void fg_update_sw_iavg(struct mtk_battery *gm)
 {
-	int tmp = 0;
 	int fg_coulomb;
 	int version;
 	ktime_t ctime = 0, dtime = 0;
 	struct timespec64 diff;
-
-	tmp = force_get_tbat(gm, true);
-	bm_err(gm, "[%s] force_get_tbat tmp=%d\n", __func__, tmp);
 
 	ctime = ktime_get_boottime();
 	dtime = ktime_sub(ctime, gm->sw_iavg_time);
@@ -5618,10 +5614,6 @@ void fg_update_sw_iavg(struct mtk_battery *gm)
 			if (version < GAUGE_HW_V2000)
 				wakeup_fg_algo(gm, FG_INTR_IAVG);
 		}
-
-		tmp = force_get_tbat(gm, true);
-		bm_err(gm, "[%s] force_get_tbat tmp=%d\n", __func__, tmp);
-
 		bm_debug(gm, "[%s]time:%lld car:%d %d iavg:%d ht:%d lt:%d gap:%d\n",
 			__func__,
 			diff.tv_sec, fg_coulomb, gm->sw_iavg_car, gm->sw_iavg,
@@ -5887,9 +5879,6 @@ static int mtk_battery_suspend(struct mtk_battery *gm, pm_message_t state)
 static int mtk_battery_resume(struct mtk_battery *gm)
 {
 	int version;
-	int tmp = 0;
-
-	battery_update(gm->bm);
 
 	bm_err(gm, "******** %s!! iavg=%d ***GM3 disable:%d %d %d %d***\n",
 		__func__,
@@ -5912,16 +5901,10 @@ static int mtk_battery_resume(struct mtk_battery *gm)
 
 	fg_update_sw_iavg(gm);
 
-	tmp = force_get_tbat(gm, true);
-	bm_err(gm, "[%s] force_get_tbat tmp=%d\n", __func__, tmp);
-
 	if (gm->enable_tmp_intr_suspend == 0) {
 		gauge_set_property(gm, GAUGE_PROP_EN_BAT_TMP_LT, 1);
 		gauge_set_property(gm, GAUGE_PROP_EN_BAT_TMP_HT, 1);
-		enable_bat_temp_det(gm, 1);
-
-		tmp = force_get_tbat(gm, true);
-		bm_err(gm, "[%s] force_get_tbat tmp=%d\n", __func__, tmp);
+	enable_bat_temp_det(gm, 1);
 	}
 
 	return 0;

@@ -981,7 +981,7 @@ struct irq_controller {
 #define SHUTDOWN_TIME 40
 #define AVGVBAT_ARRAY_SIZE 30
 #define INIT_VOLTAGE 3450
-#define BATTERY_SHUTDOWN_TEMPERATURE 80
+#define BATTERY_SHUTDOWN_TEMPERATURE 60
 #define ENABLE_OVERHEAT_SHUTDOWN 1
 #define DISABLE_POWER_PATH_VOLTAGE 2800
 
@@ -1502,9 +1502,6 @@ extern void set_shutdown_vbat_lt(struct mtk_battery *gm,
 extern void fg_sw_bat_cycle_accu(struct mtk_battery *gm);
 extern void notify_fg_chr_full(struct mtk_battery *gm);
 extern int fgauge_get_profile_id(struct mtk_battery *gm);
-#if IS_ENABLED(CONFIG_TINNO_BATTERY_ID_CHECK_SUPPORT)
-extern bool check_battery_id(void);
-#endif
 extern void disable_fg(struct mtk_battery *gm);
 extern int get_shutdown_cond(struct mtk_battery *gm);
 extern void battery_update(struct mtk_battery_manager *bm);
@@ -1622,7 +1619,7 @@ extern void mtk_irq_thread_init(struct mtk_battery *gm);
 #define DISCHARGE_TRACKING_TIME			10
 #define CHARGE_TRACKING_TIME			60
 #define DIFFERENCE_FULLOCV_VTH			1000/* 0.1mV */
-#define CHARGE_PSEUDO_FULL_LEVEL		10000
+#define CHARGE_PSEUDO_FULL_LEVEL		8000
 #define FULL_TRACKING_BAT_INT2_MULTIPLY 6
 
 /* pre tracking */

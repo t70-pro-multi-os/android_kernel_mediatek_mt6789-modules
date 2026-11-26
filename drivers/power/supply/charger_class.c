@@ -761,16 +761,9 @@ EXPORT_SYMBOL(charger_dev_enable_chg_type_det);
 
 int charger_dev_enable_otg(struct charger_device *chg_dev, bool en)
 {
-#ifdef TINNO_BUILD_GCF
-	printk("[%s] gcf_val = %d\n", __func__, chg_dev->gcf_val);
-	if (!chg_dev->gcf_val) {
-		if (chg_dev != NULL && chg_dev->ops != NULL && chg_dev->ops->enable_otg)
-			return chg_dev->ops->enable_otg(chg_dev, en);
-	}
-#else
 	if (chg_dev != NULL && chg_dev->ops != NULL && chg_dev->ops->enable_otg)
 		return chg_dev->ops->enable_otg(chg_dev, en);
-#endif
+
 	return -EOPNOTSUPP;
 }
 EXPORT_SYMBOL(charger_dev_enable_otg);
@@ -794,18 +787,6 @@ int charger_dev_set_boost_current_limit(struct charger_device *chg_dev, u32 uA)
 	return -EOPNOTSUPP;
 }
 EXPORT_SYMBOL(charger_dev_set_boost_current_limit);
-
-#if IS_ENABLED(CONFIG_OEM_SWITCH_CHARGER)
-int charger_dev_set_boost_voltage_limit(struct charger_device *chg_dev, u32 uV)
-{
-	if (chg_dev != NULL && chg_dev->ops != NULL &&
-	    chg_dev->ops->set_boost_voltage_limit)
-		return chg_dev->ops->set_boost_voltage_limit(chg_dev, uV);
-
-	return -EOPNOTSUPP;
-}
-EXPORT_SYMBOL(charger_dev_set_boost_voltage_limit);
-#endif /* CONFIG_OEM_SWITCH_CHARGER */
 
 int charger_dev_get_zcv(struct charger_device *chg_dev, u32 *uV)
 {

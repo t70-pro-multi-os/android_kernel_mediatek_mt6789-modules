@@ -61,24 +61,10 @@ struct charger_device {
 	struct srcu_notifier_head evt_nh;
 	void	*driver_data;
 	bool is_polling_mode;
-#ifdef TINNO_BUILD_GCF
-	int gcf_val;
-#endif
 };
 
 enum charger_property {
 	CHARGER_PROP_BLEED_DISCHARGE,
-#if IS_ENABLED(CONFIG_OEM_TINNO_CHARGER)
-	CHARGER_PROP_CHARGER_ENABLED,
-	CHARGER_PROP_CHARGER_EXIST,
-	CHARGER_PROP_CHARGER_VOLTAGE,
-	CHARGER_PROP_CHARGER_PROP_STATUS,
-	CHARGER_PROP_CHARGER_TYPE,
-	CHARGER_PROP_VBAT,
-	CHARGER_PROP_IBAT,
-	CHARGER_PROP_VBUS,
-	CHARGER_PROP_IBUS,
-#endif /* CONFIG_OEM_TINNO_CHARGER */
 };
 
 union charger_propval {
@@ -184,10 +170,6 @@ struct charger_ops {
 	int (*enable_otg)(struct charger_device *dev, bool en);
 	int (*enable_discharge)(struct charger_device *dev, bool en);
 	int (*set_boost_current_limit)(struct charger_device *dev, u32 uA);
-#if IS_ENABLED(CONFIG_OEM_SWITCH_CHARGER)
-	int (*set_boost_voltage_limit)(struct charger_device *dev, u32 uV);
-#endif /* CONFIG_OEM_SWITCH_CHARGER */
-
 	/* charger type detection */
 	int (*enable_chg_type_det)(struct charger_device *dev, bool en);
 
@@ -345,10 +327,6 @@ extern int charger_dev_enable_discharge(
 	struct charger_device *charger_dev, bool en);
 extern int charger_dev_set_boost_current_limit(
 	struct charger_device *charger_dev, u32 uA);
-#if IS_ENABLED(CONFIG_OEM_SWITCH_CHARGER)
-extern int charger_dev_set_boost_voltage_limit(
-	struct charger_device *charger_dev, u32 uV);
-#endif /* CONFIG_OEM_SWITCH_CHARGER */
 extern int charger_dev_get_zcv(
 	struct charger_device *charger_dev, u32 *uV);
 extern int charger_dev_run_aicl(
