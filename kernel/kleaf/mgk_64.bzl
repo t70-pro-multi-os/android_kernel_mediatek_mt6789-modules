@@ -1707,6 +1707,7 @@ mgk_64_kleaf_platform_modules = {
     "//kernel_device_modules-{}/drivers/regulator:fan53870-ldo".format(kernel_version): "mt6789",
     "//kernel_device_modules-{}/drivers/regulator:wl2868c-regulator".format(kernel_version): "mt6789",
     "//kernel_device_modules-{}/drivers/input/misc:hall_sensor_p".format(kernel_version): "mt6789",
+    "//kernel_device_modules-{}/drivers/regulator:wl28681-regulator_core".format(kernel_version): "mt6789",
     "//kernel_device_modules-{}/drivers/misc/mediatek/mbraink/modules/v6991:mtk_mbraink_v6991".format(kernel_version): "mt6991",
     "//kernel_device_modules-{}/drivers/misc/mediatek/mbraink/modules/v6993:mtk_mbraink_v6993".format(kernel_version): "mt6993",
 
