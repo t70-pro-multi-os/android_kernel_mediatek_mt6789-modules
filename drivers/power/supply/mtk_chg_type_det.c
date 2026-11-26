@@ -162,6 +162,7 @@ static int pd_tcp_notifier_call(struct notifier_block *nb,
 	struct tcp_notify *noti = data;
 	uint8_t old_state = TYPEC_UNATTACHED, new_state = TYPEC_UNATTACHED;
 
+	printk("%s:event = %lu\n", __func__, event);
 	switch (event) {
 	case TCP_NOTIFY_SINK_VBUS:
 		handle_audio_attach(mci, idx, noti);
