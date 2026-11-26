@@ -667,9 +667,9 @@ struct himax_ts_data {
 
 	char *proj_name;
 
-	int boot_mode;
-	int x_flip;
-	int y_flip;
+	uint32_t boot_mode;
+	int reverse_x;
+	int reverse_y;
 	int swap_xy;
 };
 

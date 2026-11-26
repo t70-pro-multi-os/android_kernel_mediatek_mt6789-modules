@@ -2403,9 +2403,9 @@ static void himax_point_report(struct himax_ts_data *ts)
 			x = y;
 			y = tmp;
 		}
-		if (ts->x_flip)
+		if (ts->reverse_x)
 			x = ts->pdata->abs_x_max - x;
-		if (ts->y_flip)
+		if (ts->reverse_y)
 			y = ts->pdata->abs_y_max - y;
 
 		if (x >= 0
@@ -2545,9 +2545,9 @@ static void himax_stylus_report(struct himax_ts_data *ts)
 		x = y;
 		y = tmp;
 	}
-	if (ts->x_flip)
+	if (ts->reverse_x)
 		x = (ts->pdata->abs_x_max + 1) * ratio - x;
-	if (ts->y_flip)
+	if (ts->reverse_y)
 		y = (ts->pdata->abs_y_max + 1) * ratio - y;
 
 	if (x >= 0
@@ -3046,7 +3046,7 @@ int himax_chip_common_init(void)
 
 	himax_get_boot_mode();
 	if (ts->boot_mode == FACTORY_BOOT) {
-		ts->y_flip = 1;
+		ts->reverse_y = 1;
 		ts->swap_xy = 1;
 	}
 
