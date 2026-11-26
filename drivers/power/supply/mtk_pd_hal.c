@@ -138,9 +138,10 @@ int pd_hal_is_adapter_ready(struct chg_alg_device *alg)
 	else {
 		info = (struct mtk_charger *)power_supply_get_drvdata(chg_psy);
 		if (info->select_adapter) {
-			pd_dbg("%s ta_cap:%d\n", __func__, info->ta_capability);
+			pd_err("%s ta_cap:%d\n", __func__, info->ta_capability);
 			hal->adapter = info->select_adapter;
-			if (info->ta_capability == APDO_TA)
+			if (info->ta_capability == APDO_TA ||
+			    info->ta_capability == WO_APDO_TA)
 				return ALG_READY;
 			else
 				return ALG_TA_NOT_SUPPORT;
@@ -231,7 +232,7 @@ int pd_hal_get_ibus(struct chg_alg_device *alg, int *ibus)
 	hal = chg_alg_dev_get_drv_hal_data(alg);
 	ret = charger_dev_get_ibus(hal->chg1_dev, ibus);
 	if (ret < 0)
-		pd_err("%s: get vbus failed: %d\n", __func__, ret);
+		pd_err("%s: get ibus failed: %d\n", __func__, ret);
 
 	return ret;
 }

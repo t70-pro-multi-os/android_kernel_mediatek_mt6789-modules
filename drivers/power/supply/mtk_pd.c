@@ -157,7 +157,7 @@ static int _pd_is_algo_ready(struct chg_alg_device *alg)
 		goto skip;
 	}
 
-	pd_dbg("%s %d\n", __func__, pd->state);
+	pd_err("%s %d\n", __func__, pd->state);
 	switch (pd->state) {
 	case PD_HW_UNINIT:
 	case PD_HW_FAIL:
@@ -167,6 +167,8 @@ static int _pd_is_algo_ready(struct chg_alg_device *alg)
 		ret_value = pd_hal_is_adapter_ready(alg);
 		if (ret_value == ALG_READY) {
 			uisoc = pd_hal_get_uisoc(alg);
+			printk("%s: uisoc=%d,vbat_threshold=%d,ref_vbat=%d\n", __func__,
+				uisoc, pd->vbat_threshold, pd->ref_vbat);
 			if (pd->input_current_limit1 != -1 ||
 				pd->charging_current_limit1 != -1 ||
 				pd->input_current_limit2 != -1 ||
@@ -189,7 +191,14 @@ static int _pd_is_algo_ready(struct chg_alg_device *alg)
 	case PD_RUN:
 	case PD_TUNING:
 	case PD_POSTCC:
-		ret_value = ALG_RUNNING;
+		uisoc = pd_hal_get_uisoc(alg);
+		if (uisoc >= pd->pd_stop_battery_soc) {
+			pd_err("PD ret_value=ALG_NOT_READY uisoc=%d\n", uisoc);
+			ret_value = ALG_NOT_READY;
+		} else {
+			pd_err("PD ret_value=ALG_RUNNING uisoc=%d\n", uisoc);
+			ret_value = ALG_RUNNING;
+		}
 		break;
 	default:
 		pd_err("PD unknown state:%d\n", pd->state);
@@ -212,7 +221,7 @@ void __mtk_pdc_init_table(struct chg_alg_device *alg)
 	else
 		pd_err("mtk_is_pdc_ready is fail\n");
 
-	pd_dbg("[%s] nr:%d default:%d\n", __func__, pd->cap.nr,
+	pd_err("[%s] nr:%d default:%d\n", __func__, pd->cap.nr,
 	pd->cap.selected_cap_idx);
 }
 
@@ -237,7 +246,7 @@ void __mtk_pdc_get_reset_idx(struct chg_alg_device *alg)
 			idx = i;
 		}
 		pd->pd_reset_idx = idx;
-		pd_dbg("[%s]reset idx:%d vbus:%d %d\n", __func__,
+		pd_err("[%s]reset idx:%d vbus:%d %d\n", __func__,
 			idx, cap->min_mv[idx], cap->max_mv[idx]);
 	}
 }
@@ -262,7 +271,7 @@ void __mtk_pdc_get_cap_max_watt(struct chg_alg_device *alg)
 					pd->pd_cap_max_watt = cap->maxwatt[i];
 					idx = i;
 				}
-				pd_dbg("%d %d %d %d %d %d\n",
+				pd_err("%d %d %d %d %d %d\n",
 					cap->min_mv[i],
 					cap->max_mv[i],
 					pd->vbus_h,
@@ -272,7 +281,7 @@ void __mtk_pdc_get_cap_max_watt(struct chg_alg_device *alg)
 				continue;
 			}
 		}
-		pd_dbg("[%s]idx:%d vbus:%d %d maxwatt:%d\n", __func__,
+		pd_err("[%s]idx:%d vbus:%d %d maxwatt:%d\n", __func__,
 			idx, cap->min_mv[idx], cap->max_mv[idx],
 			pd->pd_cap_max_watt);
 	}
@@ -381,6 +390,8 @@ int __mtk_pdc_setup(struct chg_alg_device *alg, int idx)
 		if (pd->cap.max_mv[idx] - oldmivr / 1000 >
 			PD_VBUS_IR_DROP_THRESHOLD)
 			force_update = true;
+		printk("000%s,oldmivr=%d,force_update=%d\n", __func__, oldmivr,
+			force_update);
 
 		chg_cnt = pd_hal_get_charger_cnt(alg);
 		if (chg_cnt > 1 && alg->config == DUAL_CHARGERS_IN_SERIES) {
@@ -399,6 +410,8 @@ int __mtk_pdc_setup(struct chg_alg_device *alg, int idx)
 		}
 	}
 
+	printk("111%s,oldmivr=%d,force_update=%d,pd->pd_idx=%d,idx=%d\n",
+		__func__, oldmivr, force_update, pd->pd_idx, idx);
 	if (pd->pd_idx != idx || force_update) {
 		if (pd->cap.max_mv[idx] > 5000)
 			pd_hal_enable_vbus_ovp(alg, false);
@@ -478,7 +491,7 @@ int __mtk_pdc_setup(struct chg_alg_device *alg, int idx)
 			&pd->pd_boost_idx, &pd->pd_buck_idx);
 	}
 
-	pd_dbg("[%s]idx:%d:%d:%d:%d vbus:%d cur:%d ret:%d\n", __func__,
+	pd_err("[%s]idx:%d:%d:%d:%d vbus:%d cur:%d ret:%d\n", __func__,
 		pd->pd_idx, idx, pd->pd_boost_idx, pd->pd_buck_idx,
 		pd->cap.max_mv[idx], pd->cap.ma[idx], ret);
 
@@ -492,7 +505,7 @@ void mtk_pdc_reset(struct chg_alg_device *alg)
 {
 	struct mtk_pd *pd = dev_get_drvdata(&alg->dev);
 
-	pd_dbg("%s: reset to default profile\n", __func__);
+	pd_err("%s: reset to default profile\n", __func__);
 	__mtk_pdc_init_table(alg);
 	__mtk_pdc_get_reset_idx(alg);
 	__mtk_pdc_setup(alg, pd->pd_reset_idx);
@@ -509,12 +522,12 @@ int mtk_pd_input_current_protection(struct chg_alg_device *alg, int vbus)
 		pd->input_current_limit1 = 3000000;
 		break;
 	case 9000:
-		pd->input_current_limit1 = 1500000;
+		pd->input_current_limit1 = 2230000;
 		break;
 	}
 	pd_hal_set_input_current(alg,
 		CHG1, pd->input_current_limit1);
-	pd_dbg("%s run: vbus: %d, ibus_limit: %d", __func__, vbus, pd->input_current_limit1);
+	pd_err("%s run: vbus: %d, ibus_limit: %d", __func__, vbus, pd->input_current_limit1);
 	return 0;
 }
 
@@ -604,7 +617,7 @@ int __mtk_pdc_get_setting(struct chg_alg_device *alg, int *newvbus, int *newcur,
 	if (idx < 0 || idx >= PD_CAP_MAX_NR)
 		idx = selected_idx = 0;
 
-	pd_dbg("idx:%d %d %d %d %d %d\n", idx,
+	pd_err("idx:%d %d %d %d %d %d\n", idx,
 		cap->max_mv[idx],
 		cap->ma[idx],
 		cap->maxwatt[idx],
@@ -614,7 +627,7 @@ int __mtk_pdc_get_setting(struct chg_alg_device *alg, int *newvbus, int *newcur,
 	pd_max_watt = cap->max_mv[idx] * (cap->ma[idx]
 			/ 100 * (100 - pd->ibus_err) - 100);
 
-	pd_dbg("pd_max_watt:%d %d %d %d %d\n", idx,
+	pd_err("pd_max_watt:%d %d %d %d %d\n", idx,
 		cap->max_mv[idx],
 		cap->ma[idx],
 		pd->ibus_err,
@@ -622,7 +635,7 @@ int __mtk_pdc_get_setting(struct chg_alg_device *alg, int *newvbus, int *newcur,
 
 
 	now_max_watt = cap->max_mv[idx] * ibus + chg2_watt;
-	pd_dbg("now_max_watt:%d %d %d %d %d\n", idx,
+	pd_err("now_max_watt:%d %d %d %d %d\n", idx,
 		cap->max_mv[idx],
 		ibus,
 		chg2_watt,
@@ -632,16 +645,17 @@ int __mtk_pdc_get_setting(struct chg_alg_device *alg, int *newvbus, int *newcur,
 			/ 100 * (100 - pd->ibus_err)
 			- pd->vsys_watt;
 
-	pd_dbg("pd_min_watt:%d %d %d %d %d\n", pd->pd_buck_idx,
+	pd_err("pd_min_watt:%d %d %d %d %d\n", pd->pd_buck_idx,
 		cap->max_mv[pd->pd_buck_idx],
 		cap->ma[pd->pd_buck_idx],
 		pd->ibus_err,
 		pd->vsys_watt);
 
-	if (pd_min_watt <= 5000000)
-		pd_min_watt = 5000000;
+	pd_min_watt = 5000000;
 
-	if ((now_max_watt >= pd_max_watt) || chg1_mivr || chg2_mivr) {
+	if ((now_max_watt >= pd_max_watt) ||
+	    (now_max_watt >= pd_min_watt && pd->pd_boost_idx > idx) ||
+	    chg1_mivr || chg2_mivr) {
 		*newidx = pd->pd_boost_idx;
 		boost = true;
 	} else if (now_max_watt <= pd_min_watt) {
@@ -656,13 +670,13 @@ int __mtk_pdc_get_setting(struct chg_alg_device *alg, int *newvbus, int *newcur,
 	*newvbus = cap->max_mv[*newidx];
 	*newcur = cap->ma[*newidx];
 
-	pd_dbg("[%s]watt:%d,%d,%d up:%d,%d vbus:%d ibus:%d, mivr:%d,%d\n",
+	pd_err("[%s]watt:%d,%d,%d up:%d,%d vbus:%d ibus:%d, mivr:%d,%d\n",
 		__func__,
 		pd_max_watt, now_max_watt, pd_min_watt,
 		boost, buck,
 		vbus, ibus, chg1_mivr, chg2_mivr);
 
-	pd_dbg("[%s]vbus:%d:%d:%d current:%d idx:%d default_idx:%d\n",
+	pd_err("[%s]vbus:%d:%d:%d current:%d idx:%d default_idx:%d\n",
 		__func__, pd->vbus_h, pd->vbus_l, *newvbus,
 		*newcur, *newidx, selected_idx);
 
@@ -818,7 +832,7 @@ static int pd_dcs_set_charger(struct chg_alg_device *alg)
 	}
 
 	chg2_chip_enabled = pd_hal_is_chip_enable(alg, CHG2);
-	pd_dbg("chg2_en:%d %d %d\n",
+	pd_err("chg2_en:%d %d %d\n",
 		chg2_enable, chg2_chip_enabled, pd->state);
 	if (pd->state == PD_RUN) {
 		if (!chg2_chip_enabled)
@@ -855,7 +869,7 @@ static int pd_dcs_set_charger(struct chg_alg_device *alg)
 	pd_hal_set_cv(alg,
 		CHG1, pd->cv);
 
-	pd_dbg("%s m:%d s:%d cv:%d chg1:%d,%d chg2:%d,%d chg2en:%d min:%d,%d,%d\n",
+	pd_err("%s m:%d s:%d cv:%d chg1:%d,%d chg2:%d,%d chg2en:%d min:%d,%d,%d\n",
 		__func__,
 		alg->config,
 		pd->state,
@@ -942,6 +956,8 @@ static int _pd_start_algo(struct chg_alg_device *alg)
 				pd->state = PD_TA_NOT_SUPPORT;
 			else if (ret_value == ALG_READY) {
 				uisoc = pd_hal_get_uisoc(alg);
+				printk("%s: uisoc=%d,vbat_threshold=%d,ref_vbat=%d\n", __func__,
+					uisoc, pd->vbat_threshold, pd->ref_vbat);
 				if (pd->input_current_limit1 != -1 ||
 					pd->charging_current_limit1 != -1 ||
 					pd->input_current_limit2 != -1 ||
@@ -1152,7 +1168,7 @@ static int _pd_notifier_call(struct chg_alg_device *alg,
 	int ret_value = 0;
 
 	pd = dev_get_drvdata(&alg->dev);
-	pd_dbg("%s evt:%d state:%s\n", __func__, notify->evt,
+	pd_err("%s evt:%d state:%s\n", __func__, notify->evt,
 		pd_state_to_str(pd->state));
 
 	switch (notify->evt) {
@@ -1347,7 +1363,7 @@ int _pd_set_setting(struct chg_alg_device *alg_dev,
 {
 	struct mtk_pd *pd;
 
-	pd_dbg("%s cv:%d icl:%d,%d cc:%d,%d\n",
+	pr_notice("%s cv:%d icl:%d,%d cc:%d,%d\n",
 		__func__,
 		setting->cv,
 		setting->input_current_limit1,
