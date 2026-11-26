@@ -369,6 +369,21 @@ config DRM_PANEL_ALONG_CYX_CV101WU_LH1038B
 	  the separate lcm_it6151_i2c driver. This driver sequences the
 	  panel and bridge power GPIOs and needs mtk_panel_ext.
 
+config DRM_PANEL_LCM_IT6151_I2C
+	tristate "eDP bridge I2C access and GSV1173 firmware update (Teclast T70 Pro)"
+	depends on I2C
+	help
+	  Say Y here to bind the I2C clients of the DSI-to-eDP bridge of
+	  the Teclast T70 Pro panel (it6151_mipirx, it6151_edp) and export
+	  register access to them (it6151_i2c_read_byte and friends).  On
+	  the T70 Pro the bridge is a GSV1173; 7 seconds after probe its
+	  firmware is compared with GSV1173_edp_fw.bin and updated when the
+	  chip matches and the version differs.  The update can be run
+	  again through /sys/class/edp_firmware_upgrade.
+
+	  To compile this driver as a module, choose M here: the
+	  module will be called lcm_it6151_i2c.
+
 config DRM_PANEL_ALPHA_JDI_NT36672E_CPHY_VDO
 	tristate "ALPHA JDI FHD+ CPHY vdo mode panel"
 	depends on OF

@@ -133,3 +133,13 @@ PANELS = [
         "-I$(DEVICE_MODULES_PATH)/drivers/device_info",
     ],
 ) for p in PANELS]
+
+define_mgk_ddk_ko(
+    name = "lcm_it6151_i2c",
+    srcs = [
+        "gsv1173_crc.c",
+        "gsv1173_update.c",
+        "gsv1173_update.h",
+        "lcm_it6151_edp.c",
+    ],
+)

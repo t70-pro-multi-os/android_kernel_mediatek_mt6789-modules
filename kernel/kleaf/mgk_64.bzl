@@ -1716,6 +1716,7 @@ mgk_64_kleaf_platform_modules = {
     "//kernel_device_modules-{}/sound/soc/codecs/aw882xx:snd-soc-aw882xx".format(kernel_version): "mt6789",
     "//kernel_device_modules-{}/drivers/tee/tkcore:tkcore".format(kernel_version): "mt6789",
     "//kernel_device_modules-{}/drivers/tee/tkcore:tkcore_drv".format(kernel_version): "mt6789",
+    "//kernel_device_modules-{}/drivers/gpu/drm/panel:lcm_it6151_i2c".format(kernel_version): "mt6789",
     "//kernel_device_modules-{}/drivers/misc/mediatek/mbraink/modules/v6991:mtk_mbraink_v6991".format(kernel_version): "mt6991",
     "//kernel_device_modules-{}/drivers/misc/mediatek/mbraink/modules/v6993:mtk_mbraink_v6993".format(kernel_version): "mt6993",
 
