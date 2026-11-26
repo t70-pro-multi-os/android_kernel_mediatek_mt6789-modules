@@ -15,6 +15,9 @@
 struct stCAM_CAL_LIST_STRUCT g_camCalList[] = {
 	/*Below is commom sensor */
 
+	/* T70 Pro rear cameras */
+	{OV13855_SENSOR_ID, 0xA0, Common_read_region},
+	{OV13B10MAIN_SENSOR_ID, 0xA0, Common_read_region},
 	{HI1339_SENSOR_ID, 0xB0, Common_read_region},
 	{OV13B10LZ_SENSOR_ID, 0xB0, Common_read_region},
 	{GC5035_SENSOR_ID,  0x7E, Common_read_region},
