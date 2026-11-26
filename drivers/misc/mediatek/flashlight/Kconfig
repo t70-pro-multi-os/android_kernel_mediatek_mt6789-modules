@@ -144,6 +144,17 @@ config MTK_FLASHLIGHT_DUMMY
 
 	  Say M here if you want to compile this driver as a module.
 
+config MTK_FLASHLIGHT_CP2155
+	tristate "Mediatek flashlight cp2155 gpio driver"
+	depends on MTK_FLASHLIGHT
+	help
+	  This is flashlight cp2155 gpio driver for camera.
+
+	  The flash LED driver IC is switched by the "hwen" pinctrl states
+	  and, when present, the "mode" states (torch or flash); boards
+	  without a mode pin (Teclast T70 Pro) only have the hwen states.
+	  Select this only if your board has this IC.
+
 config MTK_FLASHLIGHT_DUMMY_GPIO
 	tristate "Mediatek flashlight dummy gpio driver"
 	depends on MTK_FLASHLIGHT

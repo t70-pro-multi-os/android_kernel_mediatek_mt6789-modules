@@ -64,6 +64,22 @@ define_mgk_ddk_ko(
     ],
 )
 
+define_mgk_ddk_ko(
+    name = "flashlights-cp2155",
+    srcs = [
+        "flashlights-cp2155.c",
+        "flashlight-core.h",
+        "flashlight-dt.h",
+        "flashlight.h",
+    ],
+    ko_deps = [
+        ":flashlight",
+    ],
+    copts = [
+        "-I$(srctree)/drivers/misc/mediatek/flashlight",
+    ],
+)
+
 ddk_headers(
      name = "flashlight_headers",
      hdrs = glob(["*.h"]),
