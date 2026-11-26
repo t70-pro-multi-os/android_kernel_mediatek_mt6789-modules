@@ -1312,11 +1312,13 @@ int pd_update_connect_state(struct pd_port *pd_port, uint8_t state)
 {
 	struct tcpc_device __maybe_unused *tcpc = pd_port->tcpc;
 
+	printk("%s0000 : pd_state=%d,pd_connect_state=%d\n",
+	       __func__, state, pd_port->pd_connect_state);
 	if (pd_port->pd_connect_state == state)
 		return 0;
 
 	pd_port->pd_connect_state = state;
-	PE_INFO("pd_state=%d\n", state);
+	printk("%s : pd_state=%d\n", __func__, state);
 	return tcpci_notify_pd_state(tcpc, state);
 }
 

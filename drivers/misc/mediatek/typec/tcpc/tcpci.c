@@ -53,6 +53,7 @@ static int tcpc_check_notify_time(struct tcpc_device *tcpc,
 	tn_work = kzalloc(sizeof(*tn_work), GFP_KERNEL);
 	if (!tn_work)
 		return -ENOMEM;
+	printk("%s: type =%d,state=%d\n", __func__, type, state);
 
 	INIT_WORK(&tn_work->work, tcp_notify_func);
 	tn_work->tcpc = tcpc;
@@ -237,6 +238,7 @@ int tcpci_get_cc(struct tcpc_device *tcpc)
 	PD_WARN_ON(tcpc->ops->get_cc == NULL);
 
 	ret = tcpc->ops->get_cc(tcpc, &cc1, &cc2);
+	printk("%s,cc1=%d,cc2=%d\n", __func__, cc1, cc2);
 	if (ret < 0)
 		return ret;
 
@@ -664,6 +666,8 @@ int tcpci_notify_typec_state(struct tcpc_device *tcpc)
 {
 	struct tcp_notify tcp_noti;
 
+	printk("%s, rp_level=%d\n", __func__, tcpc->typec_remote_rp_level);
+
 	tcp_noti.typec_state.rp_level = tcpc->typec_remote_rp_level;
 	tcp_noti.typec_state.local_rp_level = tcpc->typec_local_rp_level;
 	tcp_noti.typec_state.polarity = tcpc->typec_polarity;
@@ -699,6 +703,8 @@ EXPORT_SYMBOL(tcpci_notify_pd_mode);
 int tcpci_notify_pd_state(struct tcpc_device *tcpc, uint8_t connect)
 {
 	struct tcp_notify tcp_noti;
+
+	printk("%s,connect=%d\n", __func__, connect);
 
 	tcp_noti.pd_state.connected = connect;
 	return tcpc_check_notify_time(tcpc, &tcp_noti,
@@ -745,6 +751,7 @@ int tcpci_source_vbus(
 	tcp_noti.vbus_state.ma = ma;
 	tcp_noti.vbus_state.type = type;
 
+	printk("%s,source_vbus: type=%d,%d mV, %d mA\n", __func__, type, mv, ma);
 	TCPC_DBG("source_vbus(0x%02X): %d mV, %d mA\n", type, mv, ma);
 	tcpci_set_command(tcpc, mv ? TCPM_CMD_ENABLE_SOURCE_VBUS :
 				     TCPM_CMD_DISABLE_SOURCE_VBUS);
@@ -758,11 +765,17 @@ int tcpci_sink_vbus(
 {
 	struct tcp_notify tcp_noti;
 
+	printk("%s000: mv=%d,ma=%d,type=%d,typec_remote_rp_level=%d,pd_prev_connected=%d\n",
+		__func__, mv, ma, type, tcpc->typec_remote_rp_level,
+		tcpc->pd_port.pe_data.pd_prev_connected);
 #if IS_ENABLED(CONFIG_USB_POWER_DELIVERY)
 	if (type >= TCP_VBUS_CTRL_PD &&
 			tcpc->pd_port.pe_data.pd_prev_connected)
 		type |= TCP_VBUS_CTRL_PD_DETECT;
 #endif	/* CONFIG_USB_POWER_DELIVERY */
+	printk("%s111: mv=%d,ma=%d,type=%d,typec_remote_rp_level=%d,pd_prev_connected=%d\n",
+		__func__, mv, ma, type, tcpc->typec_remote_rp_level,
+		tcpc->pd_port.pe_data.pd_prev_connected);
 
 	if (ma < 0) {
 		if (mv != 0) {
@@ -794,6 +807,7 @@ int tcpci_sink_vbus(
 	tcp_noti.vbus_state.ma = ma;
 	tcp_noti.vbus_state.type = type;
 
+	printk("%s2222: mv=%d,ma=%d,type=%d\n", __func__, mv, ma, type);
 	TCPC_DBG("sink_vbus(0x%02X): %d mV, %d mA\n", type, mv, ma);
 	tcpci_set_command(tcpc, mv ? TCPM_CMD_ENABLE_SINK_VBUS :
 				     TCPM_CMD_DISABLE_SINK_VBUS);

@@ -638,6 +638,7 @@ void pd_dpm_snk_standby_power(struct pd_port *pd_port)
 		 pd_port->request_i > pd_port->request_i_new) {
 		ma = (standby_curr > pd_port->request_i_new) ?
 		      pd_port->request_i_new : standby_curr;
+		printk("%s: standby_curr=%d\n", __func__, standby_curr);
 		if (pd_port->request_v_new > pd_port->request_v)
 			type = TCP_VBUS_CTRL_STANDBY_UP;
 		else if (pd_port->request_v_new < pd_port->request_v)

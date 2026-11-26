@@ -303,6 +303,8 @@ int tcpci_alert(struct tcpc_device *tcpc, bool masked)
 #endif	/* CONFIG_USB_POWER_DELIVERY */
 
 	rv = tcpci_get_alert_status_and_mask(tcpc, &alert_status, &alert_mask);
+	printk("%s,rv=%d,alert_status=0x%x,alert_mask=0x%x\n",
+		__func__, rv, alert_status, alert_mask);
 	if (rv < 0)
 		return rv;
 
@@ -438,6 +440,7 @@ int tcpci_report_usb_port_detached(struct tcpc_device *tcpc)
 
 int tcpci_report_usb_port_changed(struct tcpc_device *tcpc)
 {
+	printk("==lion== %s\n", __func__);
 	tcpci_notify_typec_state(tcpc);
 
 	if (tcpc->typec_attach_new == TYPEC_UNATTACHED ||

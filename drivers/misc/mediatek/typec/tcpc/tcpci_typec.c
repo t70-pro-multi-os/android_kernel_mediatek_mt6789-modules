@@ -195,6 +195,7 @@ static inline void typec_transfer_state(struct tcpc_device *tcpc,
 		   state < ARRAY_SIZE(typec_state_names) ?
 		   typec_state_names[state] : "Unknown");
 	tcpc->typec_state = state;
+	printk("%s,typec_state =%d\n", __func__, state);
 }
 
 #define TYPEC_NEW_STATE(state)  \
@@ -370,6 +371,7 @@ static void typec_unattached_power_entry(struct tcpc_device *tcpc)
 
 static void typec_unattached_entry(struct tcpc_device *tcpc)
 {
+	TYPEC_INFO("%s\n", __func__);
 	if (tcpc->typec_power_ctrl)
 		tcpci_set_vconn(tcpc, false);
 	typec_unattached_cc_entry(tcpc);
@@ -476,6 +478,7 @@ static inline void typec_source_attached_entry(struct tcpc_device *tcpc)
 {
 	TYPEC_NEW_STATE(typec_attached_src);
 	typec_wait_ps_change(tcpc, TYPEC_WAIT_PS_SRC_VSAFE5V);
+	printk("%s\n", __func__);
 
 	typec_set_plug_orient(tcpc,
 		TYPEC_CC_PULL(tcpc->typec_local_rp_level, TYPEC_CC_RP),
@@ -489,6 +492,7 @@ static inline void typec_source_attached_entry(struct tcpc_device *tcpc)
 
 static inline void typec_sink_attached_entry(struct tcpc_device *tcpc)
 {
+	printk("%s\n", __func__);
 #if CONFIG_TYPEC_CAP_ROLE_SWAP
 	if (tcpc->typec_during_role_swap) {
 		tcpc->typec_during_role_swap = TYPEC_ROLE_SWAP_NONE;
@@ -728,6 +732,7 @@ static inline void typec_cc_snk_detect_entry(struct tcpc_device *tcpc)
 
 static inline void typec_cc_src_detect_vsafe0v_entry(struct tcpc_device *tcpc)
 {
+	printk("%s\n", __func__);
 	if (tcpc->typec_role == TYPEC_ROLE_TRY_SNK &&
 	    tcpc->typec_state == typec_attachwait_src) {
 		typec_try_snk_entry(tcpc);
@@ -825,6 +830,7 @@ static int typec_audio_acc_sink_vbus(
 
 static inline void typec_audio_acc_attached_entry(struct tcpc_device *tcpc)
 {
+	printk("%s\n", __func__);
 	TYPEC_NEW_STATE(typec_audioaccessory);
 	tcpc->typec_attach_new = TYPEC_ATTACHED_AUDIO;
 
@@ -981,6 +987,8 @@ static inline bool typec_handle_cc_changed_entry(struct tcpc_device *tcpc)
 	TYPEC_INFO("[CC_Change] %d/%d, vbus_valid = %d\n",
 		   typec_get_cc1(), typec_get_cc2(),
 		   tcpci_check_vbus_valid_from_ic(tcpc));
+	printk("%s [CC_Change] %d/%d\n", __func__,
+	       typec_get_cc1(), typec_get_cc2());
 
 	tcpc->typec_attach_new = tcpc->typec_attach_old;
 
@@ -1321,6 +1329,7 @@ static inline int typec_handle_drp_try_timeout(struct tcpc_device *tcpc)
 
 static inline int typec_handle_debounce_timeout(struct tcpc_device *tcpc)
 {
+	printk("%s\n", __func__);
 #if CONFIG_TYPEC_CAP_NORP_SRC
 	if (tcpc->typec_state == typec_unattached_snk &&
 	    tcpci_check_vbus_valid(tcpc) && typec_is_cc_no_res()) {
@@ -1333,6 +1342,7 @@ static inline int typec_handle_debounce_timeout(struct tcpc_device *tcpc)
 		TYPEC_DBG("[Warning] DRP Toggling\n");
 		return 0;
 	}
+	printk("%s1111\n", __func__);
 
 	typec_handle_cc_changed_entry(tcpc);
 	return 0;
@@ -1416,6 +1426,8 @@ static inline int typec_handle_src_reach_vsafe0v(struct tcpc_device *tcpc)
 int tcpc_typec_handle_timeout(struct tcpc_device *tcpc, uint32_t timer_id)
 {
 	int ret = 0;
+
+	printk("%s,timer_id=%d\n", __func__, timer_id);
 
 	if (timer_id == TYPEC_TIMER_ERROR_RECOVERY)
 		return typec_handle_error_recovery_timeout(tcpc);
@@ -1871,6 +1883,8 @@ int tcpc_typec_init(struct tcpc_device *tcpc, uint8_t typec_role)
 	tcpc->typec_attach_old = TYPEC_UNATTACHED;
 
 	ret = tcpci_get_cc(tcpc);
+	TYPEC_INFO("%s,ret=%d,vbus_valid=%d,is_cc_no_res=%d\n", __func__, ret,
+		   tcpci_check_vbus_valid(tcpc), typec_is_cc_no_res());
 
 #if CONFIG_TYPEC_CAP_NORP_SRC
 	if (!tcpci_check_vbus_valid(tcpc) || ret < 0)
@@ -1879,14 +1893,18 @@ int tcpc_typec_init(struct tcpc_device *tcpc, uint8_t typec_role)
 	if (!tcpci_check_vbus_valid(tcpc) || ret < 0 || typec_is_cc_no_res())
 		tcpc->typec_power_ctrl = true;
 #endif	/* CONFIG_TYPEC_CAP_NORP_SRC */
+	TYPEC_INFO("%s,typec_power_ctrl 0000=%d\n", __func__,
+		   tcpc->typec_power_ctrl);
 
 	if (!typec_is_cc_no_res()) {
-		tcpci_set_cc(tcpc, TYPEC_CC_OPEN);
-		usleep_range(20000, 30000);
+		TYPEC_INFO("%s,typec_power_ctrl 1111=%d\n", __func__,
+			   tcpc->typec_power_ctrl);
 #if CONFIG_CABLE_TYPE_DETECTION
 		tcpci_reset_ctd(tcpc);
 #endif /* CONFIG_CABLE_TYPE_DETECTION */
 	}
+	TYPEC_INFO("%s,typec_power_ctrl 2222=%d\n", __func__,
+		   tcpc->typec_power_ctrl);
 	typec_unattached_entry(tcpc);
 #if CONFIG_TYPEC_CAP_NORP_SRC
 	if (typec_try_norp_src(tcpc))
