@@ -45,8 +45,7 @@ static int recovery_cnt;
 #define _ESD_CHECK_MSG_FMT \
 		"%s, DSI i=%d, 0x%x/cmdq0=0x%x,0x%x/cmdq1=0x%x; "	\
 		"0x%x/cmdq0=0x%x,0x%x/cmdq1=0x%x;0x%x/cmdq0=0x%x,0x%x/cmdq1=0x%x\n"
-int lcd_need_reset = 0;
-EXPORT_SYMBOL(lcd_need_reset);
+
 int debug_force_esd;
 module_param(debug_force_esd, int, 0644);
 
@@ -803,8 +802,8 @@ int mtk_drm_esd_testing_process(struct mtk_drm_esd_ctx *esd_ctx, bool need_lock)
 		i = 0; /* repeat */
 		do {
 			mtk_drm_trace_begin("esd loop:%d", i);
-			//ret = mtk_drm_esd_check(crtc);
-			if (!lcd_need_reset && !debug_force_esd) /* success */
+			ret = mtk_drm_esd_check(crtc);
+			if (!ret && !debug_force_esd) /* success */
 				break;
 
 			if (debug_force_esd)
@@ -814,7 +813,6 @@ int mtk_drm_esd_testing_process(struct mtk_drm_esd_ctx *esd_ctx, bool need_lock)
 				crtc_idx, i);
 			mtk_drm_esd_recover(crtc);
 			recovery_flg = 1;
-			lcd_need_reset = 0;
 			mtk_crtc->recovery_flg = true;
 			mtk_drm_trace_end();
 		} while (++i < ESD_TRY_CNT);
@@ -886,6 +884,7 @@ static int mtk_drm_esd_check_worker_kthread(void *data)
 	}
 	return 0;
 }
+
 void mtk_disp_esd_check_switch(struct drm_crtc *crtc, bool enable)
 {
 	struct mtk_drm_private *priv = crtc->dev->dev_private;
@@ -917,9 +916,8 @@ void mtk_disp_esd_check_switch(struct drm_crtc *crtc, bool enable)
 		return;
 	}
 	esd_ctx->chk_active = enable;
-	if (enable) {
+	if (enable)
 		esd_ctx->crtc = crtc;
-	}
 	else
 		esd_ctx->crtc = NULL;
 
