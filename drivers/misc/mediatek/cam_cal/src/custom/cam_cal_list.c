@@ -14,7 +14,7 @@
 
 struct stCAM_CAL_LIST_STRUCT g_camCalList[] = {
 	/*Below is commom sensor */
-	{GC05A2_SJ_T405A_SENSOR_ID, 0x6E, gc05a2sub_read_region},
+
 	{HI1339_SENSOR_ID, 0xB0, Common_read_region},
 	{OV13B10LZ_SENSOR_ID, 0xB0, Common_read_region},
 	{GC5035_SENSOR_ID,  0x7E, Common_read_region},

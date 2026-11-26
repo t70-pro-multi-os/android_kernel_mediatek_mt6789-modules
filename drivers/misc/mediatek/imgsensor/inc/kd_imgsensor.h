@@ -140,13 +140,6 @@
 
 #define S5K4H7SUB_SENSOR_ID                     0x487C
 #define SENSOR_DRVNAME_S5K4H7SUB_MIPI_RAW       "s5k4h7sub_mipi_raw"
-
-// T405
-#define GC05A2_SJ_T405A_SENSOR_ID                     0x05a2
-#define SENSOR_DRVNAME_GC05A2_SJ_T405A_MIPI_RAW       "gc05a2_sj_t405a_mipi_raw"
-
-#define SC202CS_SJ_T405A_SENSOR_ID                     0xeb52
-#define SENSOR_DRVNAME_SC202CS_SJ_T405A_MIPI_RAW       "sc202cs_sj_t405a_mipi_raw"
 /* SENSOR CHIP VERSION */
 /*IMX*/
 #define IMX06A_SENSOR_ID                        0xa18a

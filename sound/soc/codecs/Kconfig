@@ -19,8 +19,6 @@ config DEVICE_MODULES_SND_SOC_ALL_CODECS
 	imply SND_SOC_TFA9874
         imply SND_SOC_RT5509
         imply SND_SOC_FS16XX
-	imply SND_SOC_AW87XXX
-	imply SND_SOC_OCA72XXX
 	help
 	  Normally ASoC codec drivers are only built if a machine driver which
 	  uses them is also built since they are only usable with a machine
@@ -47,18 +45,6 @@ config SND_SOC_RT5509
 	  amplifier which contain speaker protection,
 	  multi-band DRC, equalizer function. It would
 	  be set to yes if device with RT5509 on it.
-
-config SND_SOC_AW87XXX
-        tristate "SoC Audio for awinic AW87XXX Smart K PA"
-        depends on I2C
-        help
-          This option enables support for AW87XXX Smart K PA.
-
-config SND_SOC_OCA72XXX
-        tristate "SoC Audio for oca OCA72XXX Smart K PA"
-        depends on I2C
-        help
-          This option enables support for OCA72XXX Smart K PA.
 
 config SND_SOC_RT5512
 	tristate "Mediatek RT5512 speaker amplifier"

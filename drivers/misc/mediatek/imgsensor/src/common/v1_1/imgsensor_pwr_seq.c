@@ -11,31 +11,6 @@
 
 /* Legacy design */
 struct IMGSENSOR_HW_POWER_SEQ sensor_power_sequence[] = {
-#if defined(GC05A2_SJ_T405A_MIPI_RAW)
-		{
-			SENSOR_DRVNAME_GC05A2_SJ_T405A_MIPI_RAW,
-			{
-				{SensorMCLK, Vol_High, 1},
-				{RST, Vol_Low, 1},
-				{DOVDD, Vol_1800, 1},
-				{AVDD, Vol_2800, 5},
-				{DVDD, Vol_1200, 5},
-				{RST, Vol_High, 3},
-			},
-		},
-#endif
-#if defined(SC202CS_SJ_T405A_MIPI_RAW)
-		{
-			SENSOR_DRVNAME_SC202CS_SJ_T405A_MIPI_RAW,
-			{
-				{RST, Vol_Low, 1},
-				{DOVDD, Vol_1800, 1},
-				{AVDD, Vol_2800, 1},
-				{RST, Vol_High, 2},
-				{SensorMCLK, Vol_High, 5},
-			},
-		},
-#endif
 #if defined(HI1339_MIPI_RAW)
 		{
 			SENSOR_DRVNAME_HI1339_MIPI_RAW,
