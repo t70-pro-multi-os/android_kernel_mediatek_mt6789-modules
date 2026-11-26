@@ -975,13 +975,13 @@ struct irq_controller {
 /* ============================================================ */
 /* power misc related */
 /* ============================================================ */
-#define BAT_VOLTAGE_LOW_BOUND 3000
+#define BAT_VOLTAGE_LOW_BOUND 3360
 #define BAT_VOLTAGE_HIGH_BOUND 3450
-#define LOW_TMP_BAT_VOLTAGE_LOW_BOUND 3100
+#define LOW_TMP_BAT_VOLTAGE_LOW_BOUND 3350
 #define SHUTDOWN_TIME 40
 #define AVGVBAT_ARRAY_SIZE 30
 #define INIT_VOLTAGE 3450
-#define BATTERY_SHUTDOWN_TEMPERATURE 60
+#define BATTERY_SHUTDOWN_TEMPERATURE 64
 #define ENABLE_OVERHEAT_SHUTDOWN 1
 #define DISABLE_POWER_PATH_VOLTAGE 2800
 
@@ -1626,8 +1626,8 @@ extern void mtk_irq_thread_init(struct mtk_battery *gm);
 #define FG_PRE_TRACKING_EN	1
 #define VBAT2_DET_TIME		5
 #define VBAT2_DET_COUNTER	6
-#define VBAT2_DET_VOLTAGE1	34000
-#define VBAT2_DET_VOLTAGE2	30500
+#define VBAT2_DET_VOLTAGE1	34500
+#define VBAT2_DET_VOLTAGE2	33200
 #define VBAT2_DET_VOLTAGE3	35000
 #define VSYS_DET_VOLTAGE1	3150
 #define VSYS_DET_VOLTAGE2	3100
@@ -1830,18 +1830,18 @@ extern void mtk_irq_thread_init(struct mtk_battery *gm);
 
 /* using voltage to limit uisoc in 1% case */
 /* UI_LOW_LIMIT_VTH0=36000 means 3.6v */
-#define UI_LOW_LIMIT_EN		0
-#define UI_LOW_LIMIT_SOC0	200
-#define UI_LOW_LIMIT_VTH0	34500
-#define UI_LOW_LIMIT_SOC1	200
-#define UI_LOW_LIMIT_VTH1	34500
-#define UI_LOW_LIMIT_SOC2	200
-#define UI_LOW_LIMIT_VTH2	34500
+#define UI_LOW_LIMIT_EN		1
+#define UI_LOW_LIMIT_SOC0	500
+#define UI_LOW_LIMIT_VTH0	35900
+#define UI_LOW_LIMIT_SOC1	400
+#define UI_LOW_LIMIT_VTH1	35700
+#define UI_LOW_LIMIT_SOC2	300
+#define UI_LOW_LIMIT_VTH2	35400
 #define UI_LOW_LIMIT_SOC3	200
 #define UI_LOW_LIMIT_VTH3	34500
 #define UI_LOW_LIMIT_SOC4	200
 #define UI_LOW_LIMIT_VTH4	34500
-#define UI_LOW_LIMIT_TIME	99999
+#define UI_LOW_LIMIT_TIME	900
 
 #define MOVING_BATTEMP_EN	1
 #define MOVING_BATTEMP_THR	20

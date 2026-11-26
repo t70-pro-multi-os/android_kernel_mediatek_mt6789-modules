@@ -475,7 +475,7 @@ static int reg_to_current(struct mtk_gauge *gauge, unsigned int regval)
 #endif
 	retval = (unsigned int) temp_value;
 
-	bm_debug(gauge->gm, "[%s] 0x%x 0x%x 0x%x 0x%x 0x%x %d\n",
+	bm_err(gauge->gm, "[%s] 0x%x 0x%x 0x%x 0x%x 0x%x %d\n",
 		__func__,
 		regval, uvalue16, dvalue, (int)temp_value,
 		retval, is_charging);

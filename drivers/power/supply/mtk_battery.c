@@ -610,9 +610,9 @@ int adc_battemp(struct mtk_battery *gm, int res)
 
 	ptable = gm->tmp_table;
 	if (res >= ptable[0].TemperatureR) {
-		tbatt_value = -400;
+		tbatt_value = ptable[0].BatteryTemp * 10;
 	} else if (res <= ptable[20].TemperatureR) {
-		tbatt_value = 600;
+		tbatt_value = ptable[20].BatteryTemp * 10;
 	} else {
 		res1 = ptable[0].TemperatureR;
 		tmp1 = ptable[0].BatteryTemp;
@@ -1447,6 +1447,13 @@ void fg_convert_prop_tolower(char *s)
 }
 
 #if IS_ENABLED(CONFIG_OF)
+/*
+ * T70 Pro: Teclast's mtk_battery.c has 7 more lines above this point
+ * than MediaTek's (stock alloc tags: fg_read_dts_val() at line 1463,
+ * MediaTek 1456); they left no code in the module. This comment keeps
+ * __LINE__ of the code below the same as in the stock module.
+ */
+
 static int fg_read_dts_val(struct mtk_battery *gm, const struct device_node *np,
 		const char *node_srting,
 		int *param, int unit)
