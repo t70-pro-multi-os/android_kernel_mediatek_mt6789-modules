@@ -129,7 +129,7 @@
 				wakeup-source;
 			};
 			home {
-				linux,keycodes = <115>;
+				linux,keycodes = <744>; /* 0x2e8: Teclast code, unnamed in input-event-codes.h */
 			};
 		};
 
@@ -597,7 +597,7 @@
 	battery_manager: battery-manager {
 		compatible = "mediatek,battery manager";
 		gauge1 = <&mtk_gauge>;
-		//charger = <&mt6375_chg>;
+		charger = <&sc8989x_chg>;
 		bootmode = <&chosen>;
 	};
 };
