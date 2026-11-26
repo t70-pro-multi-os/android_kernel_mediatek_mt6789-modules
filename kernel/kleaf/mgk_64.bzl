@@ -4950,5 +4950,17 @@ def get_overlay_modules_list():
         mgk_64_kleaf_modules.append("//vendor/mediatek/kernel_modules/connectivity/bt/linux_v2_ce:btmtk_unify")
         mgk_64_kleaf_modules.append("//vendor/mediatek/kernel_modules/connectivity/wlan/core/gen4-mt79xx:wlan_mt7902")
 
+    if "t70pro.config" in DEFCONFIG_OVERLAYS:
+        # Teclast T70 Pro board drivers (kernel/configs/t70pro.config). The
+        # other T70 Pro drivers are mt6789 entries of
+        # mgk_64_kleaf_platform_modules.
+        mgk_64_kleaf_device_modules.append("//kernel_device_modules-{}/drivers/gpu/drm/panel:panel-along_cyx_cv101wu_lh1038b".format(kernel_version))
+        mgk_64_kleaf_device_modules.append("//kernel_device_modules-{}/drivers/power/supply:sc8989x_charger".format(kernel_version))
+        mgk_64_kleaf_device_modules.append("//kernel_device_modules-{}/drivers/misc/mediatek/typec/tcpc:tcpc_husb311".format(kernel_version))
+        # leds-gpio.ko from the kernel tree (CONFIG_LEDS_GPIO=m)
+        for l in (mgk_64_common_modules, mgk_64_common_eng_modules,
+                  mgk_64_common_userdebug_modules, mgk_64_common_user_modules):
+            l.append("drivers/leds/leds-gpio.ko")
+
 
 get_overlay_modules_list()
