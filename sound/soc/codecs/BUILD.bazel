@@ -40,8 +40,14 @@ define_mgk_ddk_ko(
     srcs = [
         "mt6358-accdet.c",
     ],
+    ko_deps = [
+        "//kernel_device_modules-{}/drivers/misc/mediatek/typec/tcpc:tcpc_class".format(kernel_version),
+    ],
     hdrs = glob(["**/*.h"]),
     includes = ["."],
+    copts = [
+        "-I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/typec/tcpc/inc",
+    ],
 )
 
 define_mgk_ddk_ko(

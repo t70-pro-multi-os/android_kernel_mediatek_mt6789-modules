@@ -31,6 +31,7 @@
 #include <linux/pinctrl/consumer.h>
 #include "mt6358-accdet.h"
 #include "mt6358.h"
+#include "tcpm.h"
 
 /* grobal variable definitions */
 #define REGISTER_VAL(x)	(x - 1)
@@ -171,6 +172,12 @@ static char accdet_log_buf[1280];
 static bool debug_thread_en;
 static bool dump_reg;
 static struct task_struct *thread;
+
+/* T70 Pro: Type-C analog audio (audio accessory mode) */
+static struct tcpc_device *tcpc_dev;
+static struct notifier_block tcpc_nb;
+static int headset_lr_en;
+static int headset_mic_sw;
 
 static u32 button_press_debounce = 0x400;
 
@@ -1129,6 +1136,7 @@ static void dis_micbias_work_callback(struct work_struct *work)
 
 static void eint_work_callback(struct work_struct *work)
 {
+	printk("%s: cur_eint_state=%d\n", __func__, accdet->cur_eint_state);
 	if (accdet->cur_eint_state == EINT_PLUG_IN) {
 		mutex_lock(&accdet->res_lock);
 		accdet->eint_sync_flag = true;
@@ -1228,6 +1236,8 @@ static inline void check_cable_type(void)
 		cur_AB = cur_AB & ACCDET_STATE_AB_MASK;
 
 	accdet->button_status = 0;
+	printk("%s: accdet_status=%d,cur_AB=%d\n", __func__,
+		accdet->accdet_status, cur_AB);
 
 	switch (accdet->accdet_status) {
 	case PLUG_OUT:
@@ -1367,6 +1377,8 @@ static void accdet_queue_work(void)
 static int pmic_eint_queue_work(int eintID)
 {
 	int ret = 0;
+
+	printk("%s: cur_eint_state=%d\n", __func__, accdet->cur_eint_state);
 
 	if (HAS_CAP(accdet->data->caps, ACCDET_PMIC_EINT0)) {
 		if (eintID == PMIC_EINT0) {
@@ -1524,12 +1536,17 @@ void accdet_irq_handle(void)
 	acc_sts = accdet_read(ACCDET_MEM_IN_ADDR);
 	eint_sts = accdet_read(ACCDET_EINT0_MEM_IN_ADDR);
 
+	pr_info("%s() 0000 IRQ:0x%x, eint-%s trig. cur_eint_state:%d\n",
+		__func__, irq_status,
+		(eintID == PMIC_EINT0)?"0":((eintID == PMIC_EINT1)?"1":"BI"),
+		accdet->cur_eint_state);
 	if ((irq_status & ACCDET_IRQ_MASK_SFT) && (eintID == 0)) {
+		pr_info("%s:accdet headset type det\n", __func__);
 		clear_accdet_int();
 		accdet_queue_work();
 		clear_accdet_int_check();
 	} else if (eintID != NO_PMIC_EINT) {
-		pr_info("%s() IRQ:0x%x, eint-%s trig. cur_eint_state:%d\n",
+		pr_info("%s() accdet headset plug det IRQ:0x%x, eint-%s trig. cur_eint_state:%d\n",
 		__func__, irq_status,
 		(eintID == PMIC_EINT0)?"0":((eintID == PMIC_EINT1)?"1":"BI"),
 		accdet->cur_eint_state);
@@ -2048,6 +2065,102 @@ static inline void accdet_init(void)
 }
 
 /* late init for DC trim, and this API  Will be called by audio */
+static void accdet_typec_audio_in(void)
+{
+	u32 mic_voltage;
+
+	accdet->cur_eint_state = EINT_PLUG_IN;
+	gpio_set_value(headset_lr_en, 1);
+	accdet_read(ACCDET_EINT0_EN_ADDR);
+	accdet_clear_bit(ACCDET_EINT0_EN_ADDR, ACCDET_EINT0_EN_SFT);
+	usleep_range(2000, 3000);
+	mic_voltage = accdet_get_auxadc();
+	printk("%s:mic_voltage=%d\n", __func__, mic_voltage);
+	if (mic_voltage < 400)
+		gpio_set_value(headset_mic_sw, 1);
+	mod_timer(&micbias_timer, jiffies + MICBIAS_DISABLE_TIMER);
+}
+
+static int accdet_tcpc_notifier(struct notifier_block *nb,
+				unsigned long event, void *data)
+{
+	struct tcp_notify *noti = data;
+
+	switch (event) {
+	case TCP_NOTIFY_TYPEC_STATE:
+		if (noti->typec_state.old_state == TYPEC_UNATTACHED &&
+		    noti->typec_state.new_state == TYPEC_ATTACHED_AUDIO) {
+			pr_info("%s typec accdet audio plug in\n", __func__);
+			accdet_typec_audio_in();
+		} else if (noti->typec_state.old_state == TYPEC_ATTACHED_AUDIO &&
+			   noti->typec_state.new_state == TYPEC_UNATTACHED) {
+			pr_info("%s typec accdet audio plug out\n", __func__);
+			gpio_set_value(headset_lr_en, 0);
+			gpio_set_value(headset_mic_sw, 0);
+			accdet->cur_eint_state = EINT_PLUG_OUT;
+			accdet_update_bit(ACCDET_EINT0_EN_ADDR,
+					  ACCDET_EINT0_EN_SFT);
+		}
+		queue_work(accdet->eint_workqueue, &accdet->eint_work);
+		break;
+	}
+
+	return NOTIFY_OK;
+}
+
+static int typec_accdet_init(void)
+{
+	struct device_node *node;
+	const char *tcpc_name = NULL;
+	int ret;
+
+	node = of_find_matching_node(NULL, accdet_of_match);
+	if (!node) {
+		pr_notice("Error: %s can't find compatible dts node\n",
+			  __func__);
+		return -ENODEV;
+	}
+
+	ret = of_property_read_string(node, "tcpc", &tcpc_name);
+	if (ret < 0)
+		return -ENODEV;
+
+	tcpc_dev = tcpc_dev_get_by_name(tcpc_name);
+	if (!tcpc_dev) {
+		pr_err("get tcpc device fail\n");
+		return -ENODEV;
+	}
+
+	tcpc_nb.notifier_call = accdet_tcpc_notifier;
+	ret = register_tcp_dev_notifier(tcpc_dev, &tcpc_nb,
+					TCP_NOTIFY_TYPE_ALL);
+	if (ret < 0) {
+		pr_err("register notifer fail\n");
+		return -EINVAL;
+	}
+
+	headset_lr_en = of_get_named_gpio(node, "headset-lr-en-gpio", 0);
+	headset_mic_sw = of_get_named_gpio(node, "headset-mic-sw-gpio", 0);
+	gpio_direction_output(headset_lr_en, 0);
+	gpio_direction_output(headset_mic_sw, 0);
+
+	return ret;
+}
+
+static void accdet_typec_last_check(void)
+{
+	u8 typec_attach_state = 0;
+
+	if (tcpc_dev)
+		typec_attach_state = tcpm_inquire_typec_attach_state(tcpc_dev);
+	pr_info("typec_attach_state %d\n", typec_attach_state);
+	if (typec_attach_state == TYPEC_ATTACHED_AUDIO) {
+		pr_info("%s typec accdet audio plug in\n", __func__);
+		accdet_typec_audio_in();
+		queue_work(accdet->eint_workqueue, &accdet->eint_work);
+	}
+}
+
 void mt6358_accdet_late_init(unsigned long data)
 {
 	pr_info("%s()  now init accdet!\n", __func__);
@@ -2056,6 +2169,7 @@ void mt6358_accdet_late_init(unsigned long data)
 		accdet_init();
 		accdet_init_debounce();
 		accdet_init_once();
+		accdet_typec_last_check();
 	} else
 		pr_info("%s inited dts fail\n", __func__);
 }
@@ -2340,6 +2454,9 @@ static int mt6358_accdet_probe(struct platform_device *pdev)
 	mod_timer(&accdet_init_timer, (jiffies + ACCDET_INIT_WAIT_TIMER));
 	pr_info("%s done!\n", __func__);
 
+	if (typec_accdet_init())
+		pr_notice("%s typec accdet init fail!\n", __func__);
+
 	// Mark variables as used to prevent warnings
 	(void)res;
 
@@ -2365,6 +2482,9 @@ static void mt6358_accdet_remove(struct platform_device *pdev)
 	destroy_workqueue(accdet->delay_init_workqueue);
 	class_destroy(accdet->accdet_class);
 	unregister_chrdev_region(accdet->accdet_devno, 1);
+	if (unregister_tcp_dev_notifier(tcpc_dev, &tcpc_nb,
+					TCP_NOTIFY_TYPE_ALL) < 0)
+		pr_err("register notifer fail\n");
 	devm_kfree(&pdev->dev, accdet);
 }
 
