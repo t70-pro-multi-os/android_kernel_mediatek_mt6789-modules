@@ -39,7 +39,7 @@
 			/*1:ACC mode, 2:low cost without in bias, 6:low cost with in bias*/
 			accdet-mic-mode = <1>;
 			/* eint-level-trigger: 8,LEVEL-LOW(DEF) ;4,LV-HIGH;others,LV-LOW */
-			headset-eint-level-pol = <0>;
+			headset-eint-level-pol = <8>;
 			/*0--MD-MAX--UP-MAX--DW-MAX*/
 			headset-three-key-threshold = <0 80 220 400>;
 			headset-three-key-threshold-CDD = <0 121 192 600>;
@@ -582,14 +582,12 @@
 					<&pmic_auxadc AUXADC_BATADC>,
 					<&pmic_auxadc AUXADC_VBIF>,
 					<&pmic_auxadc AUXADC_IMP>,
-					<&pmic_auxadc AUXADC_IMIX_R>,
-					<&auxadc 1>;
+					<&pmic_auxadc AUXADC_IMIX_R>;
 			io-channel-names = "pmic_battery_temp",
 					"pmic_battery_voltage",
 					"pmic_bif_voltage",
 					"pmic_ptim_voltage",
-					"pmic_ptim_r",
-					"pmic_battery_id";
+					"pmic_ptim_r";
 			nvmem-cells = <&fg_init>, <&fg_soc>;
 			nvmem-cell-names = "initialization", "state-of-charge";
 		};
