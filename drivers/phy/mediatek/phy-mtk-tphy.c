@@ -1386,10 +1386,7 @@ static void u2_phy_instance_power_on(struct mtk_tphy *tphy,
 
 	mtk_phy_clear_bits(com + U3P_U2PHYDTM1, P2C_RG_SESSEND);
 
-	if(instance->rev6)
-		mtk_phy_update_field(com + U3P_USBPHYACR6, PA6_RG_U2_PHY_REV6, instance->rev6);
-	else
-		mtk_phy_update_field(com + U3P_USBPHYACR6, PA6_RG_U2_PHY_REV6, 1);
+	mtk_phy_update_field(com + U3P_USBPHYACR6, PA6_RG_U2_PHY_REV6, 1);
 
 	udelay(800);
 
@@ -1441,10 +1438,7 @@ static void u2_phy_instance_power_off(struct mtk_tphy *tphy,
 	mtk_phy_clear_bits(com + U3P_U2PHYDTM0, P2C_RG_DATAIN);
 	mtk_phy_set_bits(com + U3P_U2PHYDTM0, (P2C_RG_XCVRSEL_VAL(1) | P2C_DTM0_PART_MASK));
 
-	if (instance->rev6)
-		mtk_phy_set_bits(com + U3P_USBPHYACR6, PA6_RG_U2_PHY_REV6_VAL(instance->rev6));
-	else
-		mtk_phy_set_bits(com + U3P_USBPHYACR6, PA6_RG_U2_PHY_REV6_VAL(1));
+	mtk_phy_set_bits(com + U3P_USBPHYACR6, PA6_RG_U2_PHY_REV6_VAL(1));
 
 	udelay(800);
 
