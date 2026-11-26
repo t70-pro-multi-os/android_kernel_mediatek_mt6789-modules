@@ -35,6 +35,7 @@
 #include <linux/pm_wakeup.h>
 #include <linux/seq_file.h>
 #include <linux/proc_fs.h>
+#include <linux/power_supply.h>
 #include "himax_platform.h"
 #include <linux/kallsyms.h>
 #include <linux/version.h>
@@ -43,7 +44,7 @@
 	#include <linux/of_gpio.h>
 #endif
 
-#define HIMAX_DRIVER_VER "3.0.0.32_boe10p1_wu_01"
+#define HIMAX_DRIVER_VER "3.0.0.40_HX83132_#7303_03"
 
 #define FLASH_DUMP_FILE "/sdcard/HX_Flash_Dump.bin"
 
@@ -53,14 +54,14 @@
 /*#define HX_TP_SELF_TEST_DRIVER*/
 #endif
 /*===========Himax Option function=============*/
-#define HX_RST_PIN_FUNC
+/*#define HX_RST_PIN_FUNC*/
 #define HX_EXCP_RECOVERY
 
 
 
 /*#define HX_NEW_EVENT_STACK_FORMAT*/
-/*#define HX_BOOT_UPGRADE*/
-#define HX_SMART_WAKEUP
+#define HX_BOOT_UPGRADE
+/*#define HX_SMART_WAKEUP*/
 /*#define HX_GESTURE_TRACK*/
 #define HX_RESUME_SEND_CMD	/*Need to enable on TDDI chipset*/
 /*#define HX_HIGH_SENSE*/
@@ -109,7 +110,7 @@
 /* Enable it if driver go into suspend/resume twice */
 #undef HX_CONFIG_PM
 
-#if IS_ENABLED(CONFIG_DRM_MEDIATEK) && defined(HX_MTK_K510)
+#if IS_ENABLED(CONFIG_DRM_MEDIATEK)
 #define HX_CONFIG_DRM_MTK
 #endif
 
@@ -354,11 +355,13 @@ enum cell_type {
 #endif
 
 enum fix_touch_info {
-	FIX_HX_RX_NUM = 48,
-	FIX_HX_TX_NUM = 32,
+	FIX_HX_RX_NUM = 32,
+	FIX_HX_TX_NUM = 40,
+	FIX_HX_RX_IC_NUM = 2,
+	FIX_HX_TX_IC_NUM = 1,
 	FIX_HX_BT_NUM = 0,
 	FIX_HX_MAX_PT = 10,
-	FIX_HX_INT_IS_EDGE = false,
+	FIX_HX_INT_IS_EDGE = true,
 	FIX_HX_STYLUS_FUNC = 0,
 	FIX_HX_STYLUS_ID_V2 = 0,
 	FIX_HX_STYLUS_RATIO = 10,
@@ -396,6 +399,15 @@ struct frame_ring_buf {
 	#define HX_SPI_OPERATION
 	#define HX_0F_DEBUG
 #endif
+/* MTK boot mode, from the "atag,boot" property of /chosen */
+#define FACTORY_BOOT 4
+struct tag_bootmode {
+	u32 size;
+	u32 tag;
+	u32 bootmode;
+	u32 boottype;
+};
+
 struct himax_ic_data {
 	int vendor_fw_ver;
 	int vendor_config_ver;
@@ -411,6 +423,8 @@ struct himax_ic_data {
 	uint32_t flash_size;
 	uint32_t rx_num;
 	uint32_t tx_num;
+	uint32_t rx_ic_num;
+	uint32_t tx_ic_num;
 	uint32_t bt_num;
 	uint32_t x_res;
 	uint32_t y_res;
@@ -421,6 +435,8 @@ struct himax_ic_data {
 	uint8_t stylus_ratio;
 	uint32_t fw_rx_num;
 	uint32_t fw_tx_num;
+	uint32_t fw_rx_ic_num;
+	uint32_t fw_tx_ic_num;
 	uint32_t fw_bt_num;
 	uint32_t fw_x_res;
 	uint32_t fw_y_res;
@@ -600,7 +616,6 @@ struct himax_ts_data {
 	struct workqueue_struct *dump_wq;
 	struct work_struct dump_work;
 	struct workqueue_struct *himax_boot_upgrade_wq;
-	struct delayed_work work_boot_upgrade;
 
 #if defined(HX_CONTAINER_SPEED_UP)
 	struct workqueue_struct *ts_int_workqueue;
@@ -651,6 +666,11 @@ struct himax_ts_data {
 	char *mp_fw_name;
 
 	char *proj_name;
+
+	int boot_mode;
+	int x_flip;
+	int y_flip;
+	int swap_xy;
 };
 
 struct hx_fwbin_info {
@@ -714,6 +734,7 @@ void mapping_panel_id_from_dt(struct device_node *dt);
 #endif
 
 int himax_chip_common_suspend(struct himax_ts_data *ts);
+void himax_get_boot_mode(void);
 int himax_chip_common_resume(struct himax_ts_data *ts);
 
 #if defined(HX_RW_FILE) && !defined(HX_MTK_K510)

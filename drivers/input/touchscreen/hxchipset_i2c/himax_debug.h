@@ -229,4 +229,9 @@ static const struct proc_ops_name himax_##name##_ops = {\
 	.proc_op(release) = single_release,\
 }
 
+/* number of cascaded ICs (at least one) */
+#define HX_TOTAL_IC_NUM \
+	((uint8_t)(hx_s_ic_data->rx_ic_num * hx_s_ic_data->tx_ic_num) ? \
+	(uint8_t)(hx_s_ic_data->rx_ic_num * hx_s_ic_data->tx_ic_num) : 1)
+
 #endif

@@ -990,40 +990,56 @@ int32_t *getSelfOldBuffer(void)
 	return diag_self_old;
 }
 
+
 void setMutualBufferByte(uint8_t x_num, uint8_t y_num)
 {
-	diag_mutual_byte = kzalloc(x_num * y_num * 2*
-		sizeof(uint8_t), GFP_KERNEL);
+	uint8_t ic_num = HX_TOTAL_IC_NUM;
+
+	diag_mutual_byte = kzalloc(ic_num * x_num * y_num * 2 * sizeof(uint8_t), GFP_KERNEL);
 }
 
 void setMutualBuffer(uint8_t x_num, uint8_t y_num)
 {
-	diag_mutual = kzalloc(x_num * y_num * sizeof(int32_t), GFP_KERNEL);
+	uint8_t ic_num = HX_TOTAL_IC_NUM;
+
+	diag_mutual = kzalloc(ic_num * x_num * y_num * sizeof(int32_t), GFP_KERNEL);
 }
 void setMutualNewBuffer(uint8_t x_num, uint8_t y_num)
 {
-	diag_mutual_new = kzalloc(x_num * y_num * sizeof(int32_t), GFP_KERNEL);
+	uint8_t ic_num = HX_TOTAL_IC_NUM;
+
+	diag_mutual_new = kzalloc(ic_num * x_num * y_num * sizeof(int32_t), GFP_KERNEL);
 }
 void setMutualOldBuffer(uint8_t x_num, uint8_t y_num)
 {
-	diag_mutual_old = kzalloc(x_num * y_num * sizeof(int32_t), GFP_KERNEL);
+	uint8_t ic_num = HX_TOTAL_IC_NUM;
+
+	diag_mutual_old = kzalloc(ic_num * x_num * y_num * sizeof(int32_t), GFP_KERNEL);
 }
+
 void setSelfBufferByte(uint8_t x_num, uint8_t y_num)
 {
-	diag_self_byte = kzalloc((x_num + y_num) * 2*
-		sizeof(uint8_t), GFP_KERNEL);
+	uint8_t ic_num = HX_TOTAL_IC_NUM;
+
+	diag_self_byte = kzalloc((x_num + y_num) * ic_num * 2 * sizeof(uint8_t), GFP_KERNEL);
 }
 void setSelfBuffer(uint8_t x_num, uint8_t y_num)
 {
-	diag_self = kzalloc((x_num + y_num) * sizeof(int32_t), GFP_KERNEL);
+	uint8_t ic_num = HX_TOTAL_IC_NUM;
+
+	diag_self = kzalloc((x_num + y_num) * ic_num * sizeof(int32_t), GFP_KERNEL);
 }
 void setSelfNewBuffer(uint8_t x_num, uint8_t y_num)
 {
-	diag_self_new = kzalloc((x_num + y_num) * sizeof(int32_t), GFP_KERNEL);
+	uint8_t ic_num = HX_TOTAL_IC_NUM;
+
+	diag_self_new = kzalloc((x_num + y_num) * ic_num * sizeof(int32_t), GFP_KERNEL);
 }
 void setSelfOldBuffer(uint8_t x_num, uint8_t y_num)
 {
-	diag_self_old = kzalloc((x_num + y_num) * sizeof(int32_t), GFP_KERNEL);
+	uint8_t ic_num = HX_TOTAL_IC_NUM;
+
+	diag_self_old = kzalloc((x_num + y_num) * ic_num * sizeof(int32_t), GFP_KERNEL);
 }
 
 #if defined(HX_TP_PROC_2T2R)
@@ -1198,37 +1214,10 @@ void himax_log_touch_data(struct himax_ts_data *ts, int start)
 void himax_log_touch_event(struct himax_ts_data *ts, int start)
 {
 	int i;
-	bool stylus_valid;
+	bool stylus_valid = false;
 
 	if (start == 1)
 		return;   /*report data when end of ts_work*/
-
-	/* finger log info */
-	if (g_target_report_data->finger_on > 0 &&
-		g_target_report_data->finger_num > 0) {
-		for (i = 0; i < ts->nFinger_support; i++) {
-			if (g_target_report_data->p[i].x >= 0
-			&& g_target_report_data->p[i].x
-			<= ts->pdata->abs_x_max
-			&& g_target_report_data->p[i].y >= 0
-			&& g_target_report_data->p[i].y
-			<= ts->pdata->abs_y_max) {
-				I(PRT_LOG,
-					i + 1,
-					g_target_report_data->p[i].x,
-					g_target_report_data->p[i].y,
-					g_target_report_data->p[i].w,
-					g_target_report_data->p[i].w,
-					i + 1,
-					g_target_report_data->ig_count);
-				}
-		}
-	} else if (g_target_report_data->finger_on == 0
-	&& g_target_report_data->finger_num == 0) {
-		I("All Finger leave\n");
-	} else {
-		I("%s : Finger wrong input!\n", __func__);
-	}
 
 	/* stylus log info */
 	if (hx_s_ic_data->stylus_func) {
@@ -1263,6 +1252,33 @@ void himax_log_touch_event(struct himax_ts_data *ts, int start)
 					g_target_report_data->s[0].tilt_x,
 					g_target_report_data->s[0].tilt_y);
 		}
+	}
+
+	/* finger log info */
+	if (g_target_report_data->finger_on > 0 &&
+		g_target_report_data->finger_num > 0) {
+		for (i = 0; i < ts->nFinger_support; i++) {
+			if (g_target_report_data->p[i].x >= 0
+			&& g_target_report_data->p[i].x
+			<= ts->pdata->abs_x_max
+			&& g_target_report_data->p[i].y >= 0
+			&& g_target_report_data->p[i].y
+			<= ts->pdata->abs_y_max) {
+				I(PRT_LOG,
+					i + 1,
+					g_target_report_data->p[i].x,
+					g_target_report_data->p[i].y,
+					g_target_report_data->p[i].w,
+					g_target_report_data->p[i].w,
+					i + 1,
+					g_target_report_data->ig_count);
+				}
+		}
+	} else if (g_target_report_data->finger_on == 0
+	&& g_target_report_data->finger_num == 0 && !stylus_valid) {
+		I("All Finger leave\n");
+	} else {
+		I("%s : Finger wrong input!\n", __func__);
 	}
 }
 void himax_log_touch_int_devation(int touched)
@@ -1407,7 +1423,8 @@ static ssize_t himax_diag_cmd_write(char *buf, size_t len)
 	if (buf[0] == 'r' && buf[1] == 'b'
 		&& hx_s_debug_data->is_stack_full_raw == true){
 		if (len > 2) {
-			strlcpy(&buf[0], &buf[2], len);
+			strncpy(&buf[0], &buf[2], len - 1);
+			buf[len - 1] = '\0';
 			len -= 2;
 			if (!kstrtoint(buf, 10, &rst)) {
 				frame_indx = rst;
@@ -1584,6 +1601,7 @@ END:
 	return len;
 }
 
+
 static int himax_diag_arrange_read(struct seq_file *m)
 {
 	int ret = NO_ERR;
@@ -1671,21 +1689,22 @@ static void print_state_info(struct seq_file *s)
 #endif
 }
 
+
 static void himax_diag_arrange_print(struct seq_file *s, int i, int j,
 				int transpose)
 {
 	if (transpose)
-		seq_printf(s, "%6d", diag_mutual[j + i * hx_s_ic_data->rx_num]);
+		seq_printf(s, "%6d", diag_mutual[j + i * hx_s_ic_data->rx_num * hx_s_ic_data->rx_ic_num]);
 	else
-		seq_printf(s, "%6d", diag_mutual[i + j * hx_s_ic_data->rx_num]);
+		seq_printf(s, "%6d", diag_mutual[i + j * hx_s_ic_data->rx_num * hx_s_ic_data->rx_ic_num]);
 }
 
 /* ready to print second step which is column*/
 static void himax_diag_arrange_inloop(struct seq_file *s, int in_init,
 				int out_init, bool transpose, int j)
 {
-	int x_channel = hx_s_ic_data->rx_num;
-	int y_channel = hx_s_ic_data->tx_num;
+	int x_channel = hx_s_ic_data->rx_num * hx_s_ic_data->rx_ic_num;
+	int y_channel = hx_s_ic_data->tx_num * hx_s_ic_data->tx_ic_num;
 	int i;
 	int in_max = 0;
 
@@ -1724,8 +1743,8 @@ static void himax_diag_arrange_outloop(struct seq_file *s, int transpose,
 				int out_init, int in_init)
 {
 	int j;
-	int x_channel = hx_s_ic_data->rx_num;
-	int y_channel = hx_s_ic_data->tx_num;
+	int x_channel = hx_s_ic_data->rx_num * hx_s_ic_data->rx_ic_num;
+	int y_channel = hx_s_ic_data->tx_num * hx_s_ic_data->tx_ic_num;
 	int out_max;
 	int self_cnt;
 
@@ -1763,11 +1782,12 @@ static void himax_diag_arrange_outloop(struct seq_file *s, int transpose,
 	}
 }
 
+
 /* determin the output format of diag */
 static void himax_diag_arrange(struct seq_file *s)
 {
-	int x_channel = hx_s_ic_data->rx_num;
-	int y_channel = hx_s_ic_data->tx_num;
+	int x_channel = hx_s_ic_data->rx_num * hx_s_ic_data->rx_ic_num;
+	int y_channel = hx_s_ic_data->tx_num * hx_s_ic_data->tx_ic_num;
 	int bit2, bit1, bit0;
 	int i;
 	/* rotate bit */
@@ -1813,6 +1833,7 @@ static void himax_diag_arrange(struct seq_file *s)
 	}
 }
 
+
 /* DSRAM thread */
 bool himax_ts_diag_func(int dsram_type)
 {
@@ -1821,6 +1842,9 @@ bool himax_ts_diag_func(int dsram_type)
 	int x_channel = hx_s_ic_data->rx_num;
 	int y_channel = hx_s_ic_data->tx_num;
 	int total_size = (y_channel * x_channel + y_channel + x_channel) * 2;
+	uint8_t ic_num = 1;
+	uint32_t x_total = 0;
+	uint32_t y_total = 0;
 	uint8_t *info_data = NULL;
 	int32_t *mutual_data = NULL;
 	int32_t *mutual_data_new = NULL;
@@ -1838,13 +1862,14 @@ bool himax_ts_diag_func(int dsram_type)
 		return false;
 	}
 
-	info_data = kcalloc(total_size, sizeof(uint8_t), GFP_KERNEL);
+	ic_num = HX_TOTAL_IC_NUM;
+	info_data = kcalloc(total_size * ic_num, sizeof(uint8_t), GFP_KERNEL);
 	if (info_data == NULL) {
 		E("%s: Failed to allocate memory\n", __func__);
 		return false;
 	}
 
-	memset(info_data, 0, total_size * sizeof(uint8_t));
+	memset(info_data, 0, total_size * ic_num * sizeof(uint8_t));
 
 	if (dsram_type == 1 || dsram_type == 2) {
 		mutual_data = getMutualBuffer();
@@ -1864,43 +1889,59 @@ bool himax_ts_diag_func(int dsram_type)
 		return false;
 	}
 	index = 0;
-	if (hx_s_debug_data->is_stack_output_bin) {
+	if (hx_s_debug_data->is_stack_output_bin == true) {
 		mutual_data_byte = getMutualBufferByte();
 		self_data_byte = getSelfBufferByte();
-		memcpy(mutual_data_byte, info_data, y_channel * x_channel*2);
-		memcpy(self_data_byte, info_data+(y_channel * x_channel*2),
-			(y_channel + x_channel)*2);
+		memcpy(mutual_data_byte, info_data,
+			y_channel * x_channel * ic_num * 2);
+		memcpy(self_data_byte,
+			info_data + (y_channel * x_channel * ic_num * 2),
+			(y_channel + x_channel) * ic_num * 2);
 	} else {
-		for (i = 0; i < y_channel; i++) { /*mutual data*/
-			for (j = 0; j < x_channel; j++) {
-				new_data =
+		y_total = y_channel * hx_s_ic_data->tx_ic_num;
+		x_total = x_channel * hx_s_ic_data->rx_ic_num;
+		/*mutual data*/
+		for (i = 0; i < y_total; i++) {
+			for (j = 0; j < x_total; j++) {
+				if (hx_s_ts->diag_cmd == 1
+				|| hx_s_ts->diag_cmd == 9)
+					new_data =
 					(((int8_t)info_data[index + 1] << 8)|
+					info_data[index]);
+				else
+					new_data =
+					((info_data[index + 1] << 8)|
 					info_data[index]);
 
 				if (dsram_type <= 1) {
-					mutual_data[i * x_channel + j] =
+					mutual_data[i * x_total + j] =
 						new_data;
 				} else if (dsram_type == 2) {
 					/* Keep max data */
-					if (mutual_data[i * x_channel + j] <
+					if (mutual_data[i * x_total + j] <
 						new_data)
-						mutual_data[i * x_channel + j] =
+						mutual_data[i * x_total + j] =
 							new_data;
 				} else if (dsram_type == 3) {
 					/* Cal data for [N]-[N-1] frame */
-					mutual_data_new[i * x_channel + j] =
+					mutual_data_new[i * x_total + j] =
 						new_data;
-					mutual_data[i * x_channel + j] =
-					  mutual_data_new[i * x_channel + j]
-					- mutual_data_old[i * x_channel + j];
+					mutual_data[i * x_total + j] =
+					  mutual_data_new[i * x_total + j]
+					- mutual_data_old[i * x_total + j];
 				}
 				index += 2;
 			}
 		}
 
-		for (i = 0; i < x_channel + y_channel; i++) { /*self data*/
-			new_data = (((int8_t)info_data[index + 1] << 8) |
-					info_data[index]);
+		/*self data*/
+		for (i = 0; i < (x_channel + y_channel) * ic_num; i++) {
+			if (hx_s_ts->diag_cmd == 1 || hx_s_ts->diag_cmd == 9)
+				new_data = (((int8_t)info_data[index + 1] << 8)
+					| info_data[index]);
+			else
+				new_data = ((info_data[index + 1] << 8)
+					| info_data[index]);
 			if (dsram_type <= 1) {
 				self_data[i] = new_data;
 			} else if (dsram_type == 2) { /* Keep max data */
@@ -1918,13 +1959,13 @@ bool himax_ts_diag_func(int dsram_type)
 
 	if (dsram_type == 3) {
 		memcpy(mutual_data_old, mutual_data_new,
-			x_channel * y_channel * sizeof(int32_t));
+			ic_num * x_channel * y_channel * sizeof(int32_t));
 			/* copy N data to N-1 array */
 		memcpy(self_data_old, self_data_new,
-			(x_channel + y_channel) * sizeof(int32_t));
+			(x_channel + y_channel) * ic_num * sizeof(int32_t));
 			/* copy N data to N-1 array */
 	}
-	if (hx_s_debug_data->is_stack_full_raw) {
+	if (hx_s_debug_data->is_stack_full_raw == true) {
 		update_idx = atomic_read(&(g_rb_frame.p_update));
 		// memcpy(&g_rb_frame.rawdata[update_idx].self[0],
 		//	&self_data[0],
@@ -1933,11 +1974,11 @@ bool himax_ts_diag_func(int dsram_type)
 		//	&mutual_data[0],
 		// (x_channel * y_channel) * sizeof(int32_t));
 		memcpy(&g_rb_frame.rawdata[update_idx].self[0],
-			&info_data[2 * (x_channel * y_channel)],
-			2 * (x_channel + y_channel) * sizeof(uint8_t));
+			&info_data[2 * ic_num * (x_channel * y_channel)],
+			2 * ic_num * (x_channel + y_channel) * sizeof(uint8_t));
 		memcpy(&g_rb_frame.rawdata[update_idx].mutual[0],
 			&info_data[0],
-			2 * (x_channel * y_channel) * sizeof(uint8_t));
+			2 * ic_num * (x_channel * y_channel) * sizeof(uint8_t));
 		g_rb_frame.frame_idx[update_idx] = g_rb_frame.rawdata->index++;
 
 		if (atomic_read(&(g_rb_frame.p_update)) ==
@@ -1989,10 +2030,11 @@ static void node_output_bin(struct seq_file *s, int mutual_len,
 	seq_write(s, mutual,
 		sizeof(uint8_t) * mutual_len);
 }
+
 static int himax_diag_print(struct seq_file *s, void *v)
 {
-	int x_num = hx_s_ic_data->rx_num;
-	int y_num = hx_s_ic_data->tx_num;
+	int x_num = hx_s_ic_data->rx_num * hx_s_ic_data->rx_ic_num;
+	int y_num = hx_s_ic_data->tx_num * hx_s_ic_data->tx_ic_num;
 	size_t ret = 0;
 	uint16_t mutual_num, self_num;
 	int output_p = atomic_read(&(g_rb_frame.p_output));
@@ -2086,23 +2128,27 @@ static int himax_stack_show(struct seq_file *s, void *v)
 }
 __CREATE_OREAD_NODE_HX(stack);
 
+
 static int himax_sram_read(struct seq_file *s, void *v, uint8_t rs)
 {
 	struct himax_ts_data *ts = hx_s_ts;
 	int d_type;
 	int current_size =
-		((hx_s_ic_data->tx_num + 1) * (hx_s_ic_data->rx_num + 1)
-		+ hx_s_ic_data->tx_num + hx_s_ic_data->rx_num) * 10 + 256;
+		(((hx_s_ic_data->tx_num + 1) * (hx_s_ic_data->rx_num + 1)
+		+ hx_s_ic_data->tx_num + hx_s_ic_data->rx_num) * 10 + 256)
+		* ((uint8_t)(hx_s_ic_data->tx_ic_num * hx_s_ic_data->rx_ic_num) ?
+		(uint8_t)(hx_s_ic_data->tx_ic_num * hx_s_ic_data->rx_ic_num) : 1);
 	if (hx_s_debug_data->is_call_help) {
 		seq_puts(s, HELP_DIAG);
 		hx_s_debug_data->is_call_help = false;
 	} else {
 		d_type = (!ts->diag_cmd)?rs:ts->diag_cmd;
+		ts->diag_cmd = d_type;
 
 		s->size = current_size;
 		I("%s, s->size = %d\n", __func__, (int)s->size);
 
-		s->buf = kcalloc(s->size, sizeof(char), GFP_KERNEL);
+		s->buf = krealloc(s->buf, s->size, GFP_KERNEL);
 		if (s->buf == NULL) {
 			E("%s,%d: Memory allocation falied!\n",
 				__func__, __LINE__);
@@ -3257,7 +3303,7 @@ static int himax_list_cmd_read(struct seq_file *m)
 		for (j = 0; dbg_cmd_str[i][j] != NULL ; j++) {
 			if (j != 0)
 				seq_puts(m, ", ");
-			seq_printf(m, dbg_cmd_str[i][j]);
+			seq_printf(m, "%s", dbg_cmd_str[i][j]);
 		}
 		seq_puts(m, "\n");
 	}

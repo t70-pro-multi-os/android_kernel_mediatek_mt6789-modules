@@ -254,6 +254,7 @@ void hx_get_embedded_fw(int type)
 }
 #endif
 
+
 static ssize_t himax_self_test(struct seq_file *s, void *v)
 {
 
@@ -274,7 +275,7 @@ static ssize_t himax_self_test(struct seq_file *s, void *v)
 
 	himax_int_enable(0);/* disable irq */
 	if (hx_s_core_fp._chip_self_test != NULL)
-		hx_s_core_fp._chip_self_test(s, v);
+		ret = hx_s_core_fp._chip_self_test(s, v);
 	else {
 		E("%s: Doesn't turn on inspection function!\n", __func__);
 		seq_puts(s, "Doesn't turn on inspection function!\n");
@@ -333,10 +334,11 @@ static int hx_proc_selftest_seq_read(struct seq_file *s, void *v)
 #endif
 			seq_puts(s, "No chip test data.\n");
 	} else {
-		himax_self_test(s, v);
+		ret = himax_self_test(s, v);
+		if (ret)
+			E("%s: return val=%d\n", __func__, (int)ret);
 	}
-
-	return ret;
+	return 0;
 }
 
 static const struct seq_operations hx_proc_selftest_seq_ops = {
@@ -712,6 +714,7 @@ static const struct proc_ops_name hx_proc_headphone_ops = {
 };
 #endif
 
+
 static ssize_t hx_proc_vendor_read(struct file *file, char *buf,
 				size_t len, loff_t *pos)
 {
@@ -953,6 +956,7 @@ int himax_input_register(struct himax_ts_data *ts)
 		return INPUT_REGISTER_FAIL;
 	}
 
+	ts->input_dev->id.version = 0;
 	set_bit(EV_SYN, ts->input_dev->evbit);
 	set_bit(EV_ABS, ts->input_dev->evbit);
 	set_bit(EV_KEY, ts->input_dev->evbit);
@@ -1028,6 +1032,9 @@ int himax_input_register(struct himax_ts_data *ts)
 	if (!hx_s_ic_data->stylus_func)
 		goto skip_stylus_operation;
 
+	ts->stylus_dev->id.vendor = 0x3f;
+	ts->stylus_dev->id.version = 2;
+	ts->stylus_dev->id.product = 0x2222;
 	set_bit(EV_SYN, ts->stylus_dev->evbit);
 	set_bit(EV_ABS, ts->stylus_dev->evbit);
 	set_bit(EV_KEY, ts->stylus_dev->evbit);
@@ -1070,7 +1077,6 @@ skip_stylus_operation:
 }
 EXPORT_SYMBOL(himax_input_register);
 
-
 #if defined(HX_BOOT_UPGRADE)
 int himax_get_fw_ver_bin(const struct firmware *hxfw)
 {
@@ -1087,6 +1093,8 @@ int himax_get_fw_ver_bin(const struct firmware *hxfw)
 			g_i_CID_MAJ = hxfw->data[hx_s_fwbin->addr_cid_ver_maj];
 		if (hx_s_fwbin->addr_cid_ver_min <= (hxfw->size-1))
 			g_i_CID_MIN = hxfw->data[hx_s_fwbin->addr_cid_ver_min];
+		I("%s: g_i_FW_VER=%x,g_i_CFG_VER=%x.\n", __func__,
+			g_i_FW_VER, g_i_CFG_VER);
 	} else {
 		I("FW data is null!\n");
 		return 1;
@@ -1099,8 +1107,9 @@ static int himax_auto_update_check(void)
 
 	I("%s: Entering!\n", __func__);
 	if (himax_get_fw_ver_bin(hxfw) == 0) {
-		if (((hx_s_ic_data->vendor_fw_ver < g_i_FW_VER)
-		|| (hx_s_ic_data->vendor_touch_cfg_ver < g_i_CFG_VER))) {
+		if ((hx_s_ic_data->vendor_fw_ver < g_i_FW_VER)
+		|| (hx_s_ic_data->vendor_touch_cfg_ver < g_i_CFG_VER)
+		|| (hx_s_ic_data->vendor_cid_maj_ver != g_i_CID_MAJ)) {
 			I("%s: Need update\n", __func__);
 			ret = 0;
 		} else {
@@ -1487,23 +1496,23 @@ int himax_report_data_init(void)
 	hx_s_touch_data->rawdata_size_full_stack =
 		hx_s_touch_data->touch_all_size - HX_STACK_ORG_LEN;
 
-	if ((hx_s_ic_data->tx_num
-	* hx_s_ic_data->rx_num
-	+ hx_s_ic_data->tx_num
-	+ hx_s_ic_data->rx_num)
+	if ((hx_s_ic_data->tx_num * hx_s_ic_data->tx_ic_num
+	* hx_s_ic_data->rx_num * hx_s_ic_data->rx_ic_num
+	+ hx_s_ic_data->tx_num * hx_s_ic_data->tx_ic_num
+	+ hx_s_ic_data->rx_num * hx_s_ic_data->rx_ic_num)
 	% hx_s_touch_data->rawdata_size == 0)
 		hx_s_touch_data->rawdata_frame_size =
-			(hx_s_ic_data->tx_num
-			* hx_s_ic_data->rx_num
-			+ hx_s_ic_data->tx_num
-			+ hx_s_ic_data->rx_num)
+			(hx_s_ic_data->tx_num * hx_s_ic_data->tx_ic_num
+			* hx_s_ic_data->rx_num * hx_s_ic_data->rx_ic_num
+			+ hx_s_ic_data->tx_num * hx_s_ic_data->tx_ic_num
+			+ hx_s_ic_data->rx_num * hx_s_ic_data->rx_ic_num)
 			/ hx_s_touch_data->rawdata_size;
 	else
 		hx_s_touch_data->rawdata_frame_size =
-			(hx_s_ic_data->tx_num
-			* hx_s_ic_data->rx_num
-			+ hx_s_ic_data->tx_num
-			+ hx_s_ic_data->rx_num)
+			(hx_s_ic_data->tx_num * hx_s_ic_data->tx_ic_num
+			* hx_s_ic_data->rx_num * hx_s_ic_data->rx_ic_num
+			+ hx_s_ic_data->tx_num * hx_s_ic_data->tx_ic_num
+			+ hx_s_ic_data->rx_num * hx_s_ic_data->rx_ic_num)
 			/ hx_s_touch_data->rawdata_size
 			+ 1;
 
@@ -1637,9 +1646,26 @@ void himax_report_data_deinit(void)
 void himax_cable_detect_func(bool force_renew)
 {
 	struct himax_ts_data *ts;
+	static struct power_supply *chg_psy;
+	union power_supply_propval val;
+	int ret = 0;
 
 	/*u32 connect_status = 0;*/
 	uint8_t connect_status = 0;
+
+	if (chg_psy == NULL || IS_ERR(chg_psy))
+		chg_psy = power_supply_get_by_name("mtk-master-charger");
+
+	if (chg_psy == NULL || IS_ERR(chg_psy)) {
+		E("%s Couldn't get chg_psy\n", __func__);
+	} else {
+		ret = power_supply_get_property(chg_psy,
+			POWER_SUPPLY_PROP_ONLINE, &val);
+		if (ret < 0)
+			USB_detect_flag = 1;
+		else
+			USB_detect_flag = !!val.intval;
+	}
 
 	connect_status = USB_detect_flag;/* upmu_is_chr_det(); */
 	ts = hx_s_ts;
@@ -1710,6 +1736,11 @@ static int himax_touch_get(struct himax_ts_data *ts, uint8_t *buf,
 			read_size = hx_s_touch_data->touch_all_size;
 		} else {
 			read_size = hx_s_touch_data->touch_info_size;
+		}
+		if (hx_s_ts->suspended == true && hx_s_ts->SMWP_enable == 0) {
+			read_size = 0;
+			I("%s: mode is fault, not to read,read_size =%d\n",
+				__func__, read_size);
 		}
 		break;
 #if defined(HX_SMART_WAKEUP)
@@ -1801,8 +1832,8 @@ static int himax_checksum_cal(struct himax_ts_data *ts, uint8_t *buf,
 		if (g_ts_dbg != 0)
 			I("%s: skip check rawout select, now val=%d!\n",
 				__func__, raw_data_sel);
-		if (!hx_s_debug_data->
-			is_stack_full_raw) {
+		if (hx_s_debug_data != NULL
+		&& !hx_s_debug_data->is_stack_full_raw) {
 			if ((raw_data_sel != 0x0F)
 			&& (raw_data_sel != hx_s_touch_data->diag_cmd)) {
 				/*I("%s:raw data out not match.\n", __func__);*/
@@ -1936,19 +1967,21 @@ static int himax_distribute_touch_data(uint8_t *buf,
 		|| (HX_EXCP_RESET_ACTIVATE)
 #endif
 		) {
-			if (!hx_s_debug_data->
-				is_stack_full_raw) {
-				memcpy(hx_s_touch_data->rawdata_buf,
+			if (hx_s_debug_data != NULL) {
+				if (!hx_s_debug_data->
+					is_stack_full_raw) {
+					memcpy(hx_s_touch_data->rawdata_buf,
 						&buf[hx_s_touch_data->
 							touch_info_size],
 						hx_s_touch_data->touch_all_size
 						- hx_s_touch_data->
 							touch_info_size);
-			} else {
-				memcpy(hx_s_touch_data->rawdata_buf,
+				} else {
+					memcpy(hx_s_touch_data->rawdata_buf,
 						&buf[HX_STACK_ORG_LEN],
 						hx_s_touch_data->touch_all_size
 						- HX_STACK_ORG_LEN);
+				}
 			}
 		}
 	} else if (ts_path == HX_REPORT_COORD_RAWDATA) {
@@ -1962,17 +1995,19 @@ static int himax_distribute_touch_data(uint8_t *buf,
 		else
 			memset(hx_s_touch_data->state_info, 0x00,
 					sizeof(hx_s_touch_data->state_info));
-		if (!hx_s_debug_data->
-			is_stack_full_raw) {
-			memcpy(hx_s_touch_data->rawdata_buf,
+		if (hx_s_debug_data != NULL) {
+			if (!hx_s_debug_data->
+				is_stack_full_raw) {
+				memcpy(hx_s_touch_data->rawdata_buf,
 					&buf[hx_s_touch_data->touch_info_size],
 					hx_s_touch_data->touch_all_size
 					- hx_s_touch_data->touch_info_size);
-		} else {
-			memcpy(hx_s_touch_data->rawdata_buf,
+			} else {
+				memcpy(hx_s_touch_data->rawdata_buf,
 					&buf[HX_STACK_ORG_LEN],
 					hx_s_touch_data->touch_all_size
 					- HX_STACK_ORG_LEN);
+			}
 		}
 		if (g_ts_dbg != 0)
 			I("%s:Assign rawdata done!\n", __func__);
@@ -2104,8 +2139,9 @@ int himax_parse_report_points(struct himax_ts_data *ts,
 						I("Pen_ID CRC not match\n");
 				}
 			} else {
-				E("%s:p_id offset is wrong=%d\n",
-					__func__, p_id_sel);
+				if (ts->debug_log_level & BIT(1))
+					W("%s:p_id offset need check=%d\n",
+						__func__, p_id_sel);
 			}
 		}
 	} else {/*Pen format ver1*/
@@ -2135,7 +2171,7 @@ int himax_parse_report_points(struct himax_ts_data *ts,
 		g_target_report_data->s[0].x = p_x;
 		g_target_report_data->s[0].y = p_y;
 		g_target_report_data->s[0].w = p_w;
-		g_target_report_data->s[0].hover = p_hover;
+		g_target_report_data->s[0].hover = p_hover & 0x01;
 		g_target_report_data->s[0].btn = p_btn;
 		g_target_report_data->s[0].btn2 = p_btn2;
 		g_target_report_data->s[0].tilt_x = p_tilt_x;
@@ -2352,6 +2388,7 @@ static void himax_point_report(struct himax_ts_data *ts)
 {
 	int i;
 	bool valid;
+	int x = 0, y = 0, tmp = 0;
 
 
 	if (g_ts_dbg != 0) {
@@ -2359,10 +2396,22 @@ static void himax_point_report(struct himax_ts_data *ts)
 			__func__, hx_s_touch_data->finger_num);
 	}
 	for (i = 0; i < ts->nFinger_support; i++) {
-		if (g_target_report_data->p[i].x >= 0
-		&& g_target_report_data->p[i].x <= ts->pdata->abs_x_max
-		&& g_target_report_data->p[i].y >= 0
-		&& g_target_report_data->p[i].y <= ts->pdata->abs_y_max)
+		x = g_target_report_data->p[i].x;
+		y = g_target_report_data->p[i].y;
+		if (ts->swap_xy) {
+			tmp = x;
+			x = y;
+			y = tmp;
+		}
+		if (ts->x_flip)
+			x = ts->pdata->abs_x_max - x;
+		if (ts->y_flip)
+			y = ts->pdata->abs_y_max - y;
+
+		if (x >= 0
+		&& x <= ts->pdata->abs_x_max
+		&& y >= 0
+		&& y <= ts->pdata->abs_y_max)
 			valid = true;
 		else
 			valid = false;
@@ -2371,8 +2420,7 @@ static void himax_point_report(struct himax_ts_data *ts)
 		if (valid) {
 			if (g_ts_dbg != 0) {
 				I("report_data->x[i]=%d,y[i]=%d,w[i]=%d",
-					g_target_report_data->p[i].x,
-					g_target_report_data->p[i].y,
+					x, y,
 					g_target_report_data->p[i].w);
 			}
 #if !defined(HX_PROTOCOL_A)
@@ -2393,10 +2441,8 @@ static void himax_point_report(struct himax_ts_data *ts)
 			input_report_abs(ts->input_dev, ABS_MT_TRACKING_ID,
 					i + 1);
 #endif
-			input_report_abs(ts->input_dev, ABS_MT_POSITION_X,
-					g_target_report_data->p[i].x);
-			input_report_abs(ts->input_dev, ABS_MT_POSITION_Y,
-					g_target_report_data->p[i].y);
+			input_report_abs(ts->input_dev, ABS_MT_POSITION_X, x);
+			input_report_abs(ts->input_dev, ABS_MT_POSITION_Y, y);
 #if !defined(HX_PROTOCOL_A)
 			ts->last_slot = i;
 #else
@@ -2485,16 +2531,29 @@ static void himax_stylus_report(struct himax_ts_data *ts)
 {
 	bool valid = false;
 	uint8_t ratio = hx_s_ic_data->stylus_ratio;
+	int x = 0, y = 0, tmp = 0;
 
 	if (g_ts_dbg != 0) {
 		I("%s:start hx_s_touch_data->stylus_num=%d\n",
 			__func__, ts->hx_stylus_num);
 	}
 
-	if (g_target_report_data->s[0].x >= 0
-	&& g_target_report_data->s[0].x <= ((ts->pdata->abs_x_max+1)*ratio-1)
-	&& g_target_report_data->s[0].y >= 0
-	&& g_target_report_data->s[0].y <= ((ts->pdata->abs_y_max+1)*ratio-1)
+	x = g_target_report_data->s[0].x;
+	y = g_target_report_data->s[0].y;
+	if (ts->swap_xy) {
+		tmp = x;
+		x = y;
+		y = tmp;
+	}
+	if (ts->x_flip)
+		x = (ts->pdata->abs_x_max + 1) * ratio - x;
+	if (ts->y_flip)
+		y = (ts->pdata->abs_y_max + 1) * ratio - y;
+
+	if (x >= 0
+	&& x <= ((ts->pdata->abs_x_max+1)*ratio-1)
+	&& y >= 0
+	&& y <= ((ts->pdata->abs_y_max+1)*ratio-1)
 	&& (g_target_report_data->s[0].on == 1))
 		valid = true;
 	else
@@ -2506,14 +2565,11 @@ static void himax_stylus_report(struct himax_ts_data *ts)
 	if (valid) {/*stylus down*/
 		if (g_ts_dbg != 0)
 			I("s[i].x=%d, s[i].y=%d, s[i].w=%d\n",
-					g_target_report_data->s[0].x,
-					g_target_report_data->s[0].y,
+					x, y,
 					g_target_report_data->s[0].w);
 
-		input_report_abs(ts->stylus_dev, ABS_X,
-				g_target_report_data->s[0].x);
-		input_report_abs(ts->stylus_dev, ABS_Y,
-				g_target_report_data->s[0].y);
+		input_report_abs(ts->stylus_dev, ABS_X, x);
+		input_report_abs(ts->stylus_dev, ABS_Y, y);
 
 		if (g_target_report_data->s[0].btn !=
 		g_target_report_data->s[0].pre_btn) {
@@ -2737,7 +2793,7 @@ static int hx_chk_flash_sts(uint32_t size)
 }
 #endif
 
-static void himax_boot_upgrade(struct work_struct *work)
+static void himax_boot_upgrade(void)
 {
 #if defined(HX_BOOT_UPGRADE) || defined(HX_ZERO_FLASH)
 	int fw_sts = -1;
@@ -2752,7 +2808,7 @@ static void himax_boot_upgrade(struct work_struct *work)
 		g_boot_upgrade_flag = true;
 	#else
 		goto END;
-	#endif
+#endif
 	} else {
 		hx_s_core_fp._reload_disable(0);
 		hx_s_core_fp._power_on_init();
@@ -2893,6 +2949,27 @@ END:
 	return ret;
 }
 
+void himax_get_boot_mode(void)
+{
+	struct himax_ts_data *ts = hx_s_ts;
+	struct device_node *np_chosen = NULL;
+	struct tag_bootmode *tag = NULL;
+	unsigned long len = 0;
+
+	np_chosen = of_find_node_by_path("/chosen");
+	if (np_chosen) {
+		tag = (struct tag_bootmode *)of_get_property(np_chosen,
+			"atag,boot", (int *)&len);
+		if (tag) {
+			I(" bootmode = %d\n", tag->bootmode);
+			ts->boot_mode = tag->bootmode;
+		} else {
+			E("Invalid boot tag default 0 mode\n");
+			ts->boot_mode = 0;
+		}
+	}
+}
+
 #if defined(HX_FIRMWARE_HEADER)
 void mapping_panel_id_from_dt(struct device_node *dt)
 {
@@ -2959,6 +3036,12 @@ int himax_chip_common_init(void)
 	}
 
 	ts->pdata = pdata;
+
+	himax_get_boot_mode();
+	if (ts->boot_mode == FACTORY_BOOT) {
+		ts->y_flip = 1;
+		ts->swap_xy = 1;
+	}
 
 	if (himax_parse_dt(ts, pdata) < 0) {
 		I(" pdata is NULL for DT\n");
@@ -3034,17 +3117,6 @@ int himax_chip_common_init(void)
 			goto err_update_cfg_buf_adlled;
 		}
 #endif
-
-	ts->himax_boot_upgrade_wq =
-		create_singlethread_workqueue("HX_boot_upgrade");
-	if (!ts->himax_boot_upgrade_wq) {
-		E("allocate himax_boot_upgrade_wq failed\n");
-		err = -ENOMEM;
-		goto err_boot_upgrade_wq_failed;
-	}
-	INIT_DELAYED_WORK(&ts->work_boot_upgrade, himax_boot_upgrade);
-	queue_delayed_work(ts->himax_boot_upgrade_wq, &ts->work_boot_upgrade,
-			msecs_to_jiffies(HX_DELAY_BOOT_UPDATE));
 
 	hx_s_core_fp._calc_touch_data_size();
 
@@ -3133,6 +3205,7 @@ int himax_chip_common_init(void)
 #endif
 
 	ts->initialized = true;
+	himax_boot_upgrade();
 
 	I("%s: Now load:%s\n", __func__, HIMAX_DRIVER_VER);
 
@@ -3161,9 +3234,6 @@ err_creat_proc_file_failed:
 err_smwp_wake_lock_failed:
 #endif
 #endif
-	cancel_delayed_work_sync(&ts->work_boot_upgrade);
-	destroy_workqueue(ts->himax_boot_upgrade_wq);
-err_boot_upgrade_wq_failed:
 	himax_ts_unregister_interrupt();
 #if defined(HX_ZERO_FLASH)
 	kfree(g_update_cfg_buf);
@@ -3233,10 +3303,6 @@ void himax_chip_common_deinit(void)
 	destroy_workqueue(ts->ts_int_workqueue);
 #endif
 
-#if defined(HX_BOOT_UPGRADE) || defined(HX_ZERO_FLASH)
-	cancel_delayed_work_sync(&ts->work_boot_upgrade);
-	destroy_workqueue(ts->himax_boot_upgrade_wq);
-#endif
 	himax_gpio_power_deconfig(ts->pdata);
 
 	kfree(hx_s_touch_data);
@@ -3277,8 +3343,6 @@ int himax_chip_common_suspend(struct himax_ts_data *ts)
 	if (ts->in_self_test == 1) {
 		atomic_set(&ts->suspend_mode, 1);
 		ts->pre_finger_mask = 0;
-		if (hx_s_core_fp._ap_notify_fw_sus != NULL)
-			hx_s_core_fp._ap_notify_fw_sus(1);
 		ts->suspend_resume_done = 1;
 		goto END;
 	}
@@ -3289,10 +3353,9 @@ int himax_chip_common_suspend(struct himax_ts_data *ts)
 		if (hx_s_core_fp._0f_overlay != NULL)
 			hx_s_core_fp._0f_overlay(2, 0);
 
-		if (hx_s_core_fp._ap_notify_fw_sus != NULL)
-			hx_s_core_fp._ap_notify_fw_sus(1);
 		atomic_set(&ts->suspend_mode, 1);
 		ts->pre_finger_mask = 0;
+		irq_set_irq_wake(hx_s_ts->hx_irq, 1);
 		I("%s: SMART WAKE UP enable, reject suspend\n", __func__);
 		goto END;
 	}
@@ -3345,8 +3408,6 @@ int himax_chip_common_resume(struct himax_ts_data *ts)
 	if (ts->in_self_test == 1) {
 		atomic_set(&ts->suspend_mode, 0);
 		ts->diag_cmd = 0;
-		if (hx_s_core_fp._ap_notify_fw_sus != NULL)
-			hx_s_core_fp._ap_notify_fw_sus(0);
 		ts->suspend_resume_done = 1;
 		goto END;
 	}
@@ -3358,8 +3419,10 @@ int himax_chip_common_resume(struct himax_ts_data *ts)
 
 	atomic_set(&ts->suspend_mode, 0);
 	ts->diag_cmd = 0;
-	if (ts->SMWP_enable)
+	if (ts->SMWP_enable) {
 		himax_int_enable(0);
+		irq_set_irq_wake(hx_s_ts->hx_irq, 0);
+	}
 	if (ts->pdata)
 		if (ts->pdata->powerOff3V3 && ts->pdata->power)
 			ts->pdata->power(1);

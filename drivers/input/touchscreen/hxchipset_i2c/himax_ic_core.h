@@ -189,6 +189,7 @@ struct ic_setup_collect {
 	uint32_t _addr_program_reload_to;
 	uint32_t _addr_program_reload_page_write;
 	uint32_t _addr_rawout_sel;
+	uint32_t _addr_rawout_sel_2;
 	uint32_t _addr_reload_status;
 	uint32_t _addr_reload_crc32_result;
 	uint32_t _addr_reload_addr_from;
@@ -259,6 +260,7 @@ struct ic_setup_collect {
 	uint32_t _data_flash_spi200_cmd_8;
 
 
+	uint32_t _addr_flash_protect;
 	uint32_t _addr_mkey;
 	uint32_t _addr_rawdata_buf;
 	uint32_t _data_rawdata_end;
@@ -270,6 +272,7 @@ struct ic_setup_collect {
 	uint32_t _data_fw_reload_dis;
 	uint32_t _data_fw_reload_en;
 	uint32_t _addr_chk_irq_edge;
+	uint32_t _addr_info_ic_num;
 	uint32_t _addr_info_channel_num;
 	uint32_t _addr_info_max_pt;
 	uint32_t _addr_info_def_stylus;
@@ -329,11 +332,11 @@ enum AHB_Interface_Command_Table {
 	#define ADDR_CS_CENTRAL_STATE          0x900000A8
 /* CORE_IC */
 
-	#define FUNC_HSEN                 0x10007F14
-	#define FUNC_SMWP                 0x10007F10
-	#define FUNC_HEADPHONE            0x10007FE8
-	#define FUNC_USB_DETECT           0x10007F38
-	#define FUNC_AP_NOTIFY_FW_SUS     0x10007FD0
+	#define FUNC_HSEN                 0x10000114
+	#define FUNC_SMWP                 0x10000110
+	#define FUNC_HEADPHONE            0x100001E8
+	#define FUNC_USB_DETECT           0x10000138
+	#define FUNC_AP_NOTIFY_FW_SUS     0x100001D0
 	#define FUNC_EN         0xA55AA55A
 	#define FUNC_DIS        0x00000000
 	#define DATA_HANDSHAKING_END             0x77887788
@@ -362,20 +365,20 @@ enum AHB_Interface_Command_Table {
 	#define DATA_PROGRAM_RELOAD_COMPARE      0x04663000
 	#define DATA_PROGRAM_RELOAD_BREAK        0x15E75678
 
-	#define ADDR_SET_FRAME                    0x10007294
+	#define ADDR_SET_FRAME                    0x10000694
 	#define DATA_SET_FRAME                    0x0000000A
 
 	#define PARA_IDLE_DIS                0x17
 	#define PARA_IDLE_EN                 0x1f
-	#define ADDR_SORTING_MODE_EN             0x10007f04
-	#define ADDR_FW_MODE_STATUS              0x10007088
-	#define ADDR_FW_VER                 0x10007004
-	#define ADDR_FW_CFG                 0x10007084
-	#define ADDR_FW_VENDOR              0x10007000
-	#define ADDR_CUS_INFO                    0x10007008
-	#define ADDR_PROJ_INFO                   0x10007014
+	#define ADDR_SORTING_MODE_EN             0x10000104
+	#define ADDR_FW_MODE_STATUS              0x10000488
+	#define ADDR_FW_VER                 0x10000404
+	#define ADDR_FW_CFG                 0x10000484
+	#define ADDR_FW_VENDOR              0x10000400
+	#define ADDR_CUS_INFO                    0x10000408
+	#define ADDR_PROJ_INFO                   0x10000414
 	#define ADDR_FW_STATE               0x900000f8
-	#define ADDR_FW_DBG_MSG             0x10007f40
+	#define ADDR_FW_DBG_MSG             0x10000140
 	#define ADDR_CHK_FW_STATUS               0x900000a8
 	#define ADDR_CHK_DD_STATUS               0x900000E8
 
@@ -391,7 +394,7 @@ enum AHB_Interface_Command_Table {
 	#define DATA_ULPM_22                     0x22
 	#define DATA_ULPM_33                     0x33
 	#define DATA_ULPM_AA                     0xAA
-	#define ADDR_CTRL_MPAP_OVL               0x100073EC
+	#define ADDR_CTRL_MPAP_OVL               0x100007EC
 	#define DATA_CTRL_MPAP_OVL_ON            0x107380
 
 /* CORE_FW */
@@ -423,28 +426,32 @@ enum AHB_Interface_Command_Table {
 	#define DATA_FLASH_SPI200_CMD_6        0x00000002
 	#define DATA_FLASH_SPI200_CMD_7        0x0000003b
 	#define DATA_FLASH_SPI200_CMD_8        0x00000003
+	#define DATA_FLASH_SPI200_TRANS_CTRL_WRSR 0x41000000
+	#define DATA_FLASH_SPI200_CMD_WRSR     0x00000001
 
 /* CORE_FLASH */
 
 /* CORE_SRAM */
-	#define ADDR_MKEY         0x100070E8
-	#define ADDR_RAWDATA_BUF 0x10000000
+	#define ADDR_FLASH_PROTECT  0x900880BC
+	#define ADDR_MKEY         0x100004E8
+	#define ADDR_RAWDATA_BUF 0x10000A00
 	#define DATA_RAWDATA_END  0x00000000
 	#define	PWD_GET_RAWDATA_START    0x5AA5
 	#define	PWD_GET_RAWDATA_END      0xA55A
 /* CORE_SRAM */
 
 /* CORE_DRIVER */
-	#define ADDR_CHK_FW_RELOAD              0x10007f00
-	#define ADDR_CHK_FW_RELOAD2          0x100072c0
+	#define ADDR_CHK_FW_RELOAD              0x10000100
+	#define ADDR_CHK_FW_RELOAD2          0x100006c0
 	#define DATA_CHK_FW_RELOAD2			 0x000072c0
 	#define DATA_FW_RELOAD_DIS          0x0000a55a
 	#define DATA_FW_RELOAD_EN           0x00000000
-	#define ADDR_CHK_IRQ_EDGE               0x10007088
-	#define ADDR_INFO_CHANNEL_NUM               0x100070f4
-	#define ADDR_INFO_MAX_PT               0x100070f8
-	#define ADDR_INFO_DEF_STYLUS		   0x1000719c
-	#define ADDR_INFO_STYLUS_RATIO		   0x100071fc
+	#define ADDR_CHK_IRQ_EDGE               0x10000488
+	#define ADDR_INFO_IC_NUM               0x10000600
+	#define ADDR_INFO_CHANNEL_NUM               0x100004f4
+	#define ADDR_INFO_MAX_PT               0x100004f8
+	#define ADDR_INFO_DEF_STYLUS		   0x1000059c
+	#define ADDR_INFO_STYLUS_RATIO		   0x100005fc
 
 /* CORE_DRIVER */
 
@@ -503,18 +510,18 @@ struct zf_opt_crc {
 
 
 /*Inspection register*/
-#define ADDR_NORMAL_NOISE_THX   0X1000708C
-#define ADDR_LPWUG_NOISE_THX    0X10007090
-#define ADDR_NOISE_SCALE        0X10007094
-#define ADDR_RECAL_THX          0X10007090
-#define ADDR_PALM_NUM           0X100070A8
-#define ADDR_WEIGHT_SUP         0X100072C8
-#define ADDR_NORMAL_WEIGHT_A    0X1000709C
-#define ADDR_LPWUG_WEIGHT_A     0X100070A0
-#define ADDR_WEIGHT_B           0X10007094
-#define ADDR_MAX_DC             0X10007FC8
-#define ADDR_SKIP_FRAME         0X100070F4
-#define ADDR_NEG_NOISE_SUP      0X10007FD8
+#define ADDR_NORMAL_NOISE_THX   0X1000048C
+#define ADDR_LPWUG_NOISE_THX    0X10000490
+#define ADDR_NOISE_SCALE        0X10000494
+#define ADDR_RECAL_THX          0X10000490
+#define ADDR_PALM_NUM           0X100004A8
+#define ADDR_WEIGHT_SUP         0X100006C8
+#define ADDR_NORMAL_WEIGHT_A    0X1000049C
+#define ADDR_LPWUG_WEIGHT_A     0X100004A0
+#define ADDR_WEIGHT_B           0X10000494
+#define ADDR_MAX_DC             0X100001C8
+#define ADDR_SKIP_FRAME         0X100004F4
+#define ADDR_NEG_NOISE_SUP      0X100001D8
 #define DATA_NEG_NOISE          0X7F0C0000
 
 
@@ -610,6 +617,7 @@ struct himax_core_fp {
 /* CORE_FW */
 
 /* CORE_FLASH */
+	void (*_disable_flash_protected_mode)(void);
 	void (*_chip_erase)(void);
 	bool (*_block_erase)(int start_addr, int length);
 	bool (*_sector_erase)(int start_addr);
@@ -755,6 +763,7 @@ extern int himax_mcu_check_sorting_mode(uint8_t *tmp_data);
 extern void himax_get_noise_base(bool is_lpwup, int *rslt);
 extern uint16_t himax_get_palm_num(void);
 extern void hx_ap_notify_fw_sus(int suspend);
+extern void himax_mcu_disable_flash_protected_mode(void);
 extern void himax_mcu_chip_erase(void);
 extern bool himax_mcu_block_erase(int start_addr, int length);
 extern bool himax_mcu_sector_erase(int start_addr);

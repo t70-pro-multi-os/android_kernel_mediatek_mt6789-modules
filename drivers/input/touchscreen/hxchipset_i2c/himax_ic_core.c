@@ -18,7 +18,6 @@
 #include "himax_inspection.h"
 #endif
 
-
 bool g_has_alg_overlay;
 #if defined(HX_ZERO_FLASH)
 
@@ -138,7 +137,6 @@ bool himax_mcu_wait_wip(int Timing)
 	uint8_t tmp_data[DATA_LEN_4];
 	int retry_cnt = 0;
 
-
 	hx_parse_assign_cmd(hx_s_ic_setup._data_flash_spi200_trans_fmt,
 		tmp_data, DATA_LEN_4);
 	hx_s_core_fp._register_write(hx_s_ic_setup._addr_flash_spi200_trans_fmt,
@@ -188,7 +186,6 @@ bool himax_mcu_wait_wip(int Timing)
 	return true;
 }
 
-
 /*power saving level*/
 void himax_mcu_init_psl(void)
 {
@@ -221,6 +218,9 @@ int himax_mcu_power_on_init(void)
 	/*RawOut select initial*/
 	hx_parse_assign_cmd(DATA_CLEAR, tmp_data, DATA_LEN_4);
 	hx_s_core_fp._register_write(hx_s_ic_setup._addr_rawout_sel,
+		tmp_data, DATA_LEN_4);
+	hx_parse_assign_cmd(DATA_CLEAR, tmp_data, DATA_LEN_4);
+	hx_s_core_fp._register_write(hx_s_ic_setup._addr_rawout_sel_2,
 		tmp_data, DATA_LEN_4);
 	/*DSRAM func initial*/
 	hx_s_core_fp._assign_sorting_mode(tmp_data);
@@ -286,70 +286,89 @@ static int diag_mcu_parse_raw_data(struct himax_report_data *hx_s_touch_data,
 	uint32_t checksum = 0;
 	int res = NO_ERR;
 
-	if (!hx_s_debug_data->is_stack_full_raw) {
-		if (hx_s_touch_data->rawdata_buf[0]
-		== hx_s_ic_setup._data_rawdata_ready_lb
-		&& hx_s_touch_data->rawdata_buf[1]
-		== hx_s_ic_setup._data_rawdata_ready_hb
-		&& hx_s_touch_data->rawdata_buf[2] > 0
-		&& hx_s_touch_data->rawdata_buf[3] == diag_cmd) {
-			RawDataLen_word = hx_s_touch_data->rawdata_size / 2;
-			index = (hx_s_touch_data->rawdata_buf[2] - 1)
-				* RawDataLen_word;
+	if (!hx_s_debug_data->is_stack_full_raw
+	&& hx_s_touch_data->rawdata_buf[0]
+	== hx_s_ic_setup._data_rawdata_ready_lb
+	&& hx_s_touch_data->rawdata_buf[1]
+	== hx_s_ic_setup._data_rawdata_ready_hb
+	&& hx_s_touch_data->rawdata_buf[2] > 0
+	&& hx_s_touch_data->rawdata_buf[3] == diag_cmd) {
+		RawDataLen_word = hx_s_touch_data->rawdata_size / 2;
+		index = (hx_s_touch_data->rawdata_buf[2] - 1)
+			* RawDataLen_word;
 
-			for (i = 0; i < RawDataLen_word; i++) {
-				temp1 = index + i;
+		for (i = 0; i < RawDataLen_word; i++) {
+			temp1 = index + i;
 
-				if (temp1 < mul_num) {
-					/*mutual*/
-					if (!hx_s_debug_data->
-						is_stack_output_bin) {
+			if (temp1 < mul_num) {
+				/*mutual*/
+				if (!hx_s_debug_data->
+					is_stack_output_bin) {
+					if (hx_s_ts->diag_cmd == 1
+					|| hx_s_ts->diag_cmd == 9)
 						mutual_data[index + i] =
 						((int8_t)hx_s_touch_data->
 						rawdata_buf[i * 2 + 4 + 1]) *
-								256
-							+ hx_s_touch_data->
-							rawdata_buf[i * 2 + 4];
-					} else {
-						mutual_data_byte[
-							(index + i) * 2  + 1] =
-							hx_s_touch_data->
-							rawdata_buf[
-								i * 2 + 4 + 1];
-						mutual_data_byte[
-							(index + i) * 2] =
-							hx_s_touch_data->
-							rawdata_buf[i * 2 + 4];
-					}
-				} else { /*self*/
-					temp1 = i + index;
-					temp2 = self_num + mul_num;
-					if (temp1 >= temp2)
-						break;
-					if (!hx_s_debug_data->
-						is_stack_output_bin) {
+							256
+						+ hx_s_touch_data->
+						rawdata_buf[i * 2 + 4];
+					else
+						mutual_data[index + i] =
+						(hx_s_touch_data->
+						rawdata_buf[i * 2 + 4 + 1]) *
+							256
+						+ hx_s_touch_data->
+						rawdata_buf[i * 2 + 4];
+				} else {
+					mutual_data_byte[
+						(index + i) * 2  + 1] =
+						hx_s_touch_data->
+						rawdata_buf[
+							i * 2 + 4 + 1];
+					mutual_data_byte[
+						(index + i) * 2] =
+						hx_s_touch_data->
+						rawdata_buf[i * 2 + 4];
+				}
+			} else { /*self*/
+				temp1 = i + index;
+				temp2 = self_num + mul_num;
+				if (temp1 >= temp2)
+					break;
+				if (!hx_s_debug_data->
+					is_stack_output_bin) {
+					if (hx_s_ts->diag_cmd == 1
+					|| hx_s_ts->diag_cmd == 9)
 						self_data[i + index - mul_num] =
-							(((int8_t)
-							hx_s_touch_data->
-							rawdata_buf[
-								i * 2 + 4 + 1]
-								) <<
-								8)
-							+ hx_s_touch_data->
-							rawdata_buf[i * 2 + 4];
-					} else {
-						self_data_byte[
-							(index - mul_num + i) *
-							 2 + 1] =
-							hx_s_touch_data->
-							rawdata_buf[
-								i * 2 + 4 + 1];
-						self_data_byte[
-							(index - mul_num + i) *
-							2] =
-							hx_s_touch_data->
-							rawdata_buf[i * 2 + 4];
-					}
+						(((int8_t)
+						hx_s_touch_data->
+						rawdata_buf[
+							i * 2 + 4 + 1]
+							) <<
+							8)
+						+ hx_s_touch_data->
+						rawdata_buf[i * 2 + 4];
+					else
+						self_data[i + index - mul_num] =
+						((hx_s_touch_data->
+						rawdata_buf[
+							i * 2 + 4 + 1]
+							) <<
+							8)
+						+ hx_s_touch_data->
+						rawdata_buf[i * 2 + 4];
+				} else {
+					self_data_byte[
+						(index - mul_num + i) *
+						 2 + 1] =
+						hx_s_touch_data->
+						rawdata_buf[
+							i * 2 + 4 + 1];
+					self_data_byte[
+						(index - mul_num + i) *
+						2] =
+						hx_s_touch_data->
+						rawdata_buf[i * 2 + 4];
 				}
 			}
 		}
@@ -1075,13 +1094,10 @@ void himax_mcu_return_event_stack(void)
 	uint8_t tmp_data[DATA_LEN_4];
 	uint8_t target_data[DATA_LEN_4];
 
-
 	I("%s:entering\n", __func__);
 
 	do {
 		I("now %d times!\n", retry);
-
-
 
 		hx_parse_assign_cmd(hx_s_ic_setup._data_rawdata_end,
 			tmp_data, DATA_LEN_4);
@@ -1125,6 +1141,12 @@ void himax_mcu_read_FW_status(void)
 	uint8_t i = 0;
 	uint8_t addr[4] = {0};
 	uint8_t data[4] = {0};
+
+	if (hx_s_ts->suspended == true && hx_s_ts->SMWP_enable == 0) {
+		I("%s: suspend & gesture is off£¬ not read status reg. suspended=%d, smwp =%d\n",
+			__func__, hx_s_ts->suspended, hx_s_ts->SMWP_enable);
+		return;
+	}
 
 	len = (uint8_t)(sizeof(hx_s_ic_data->dbg_reg_ary)/sizeof(uint32_t));
 
@@ -1260,7 +1282,6 @@ void hx_ap_notify_fw_sus(int suspend)
 	uint8_t read_tmp[DATA_LEN_4] = {0};
 	uint8_t data_tmp[DATA_LEN_4] = {0};
 
-
 	if (suspend) {
 		I("%s,Suspend mode!\n", __func__);
 		hx_parse_assign_cmd(hx_s_ic_setup._func_en,
@@ -1298,6 +1319,81 @@ void hx_ap_notify_fw_sus(int suspend)
 
 /* CORE_FLASH */
 /* FLASH side start*/
+void himax_mcu_disable_flash_protected_mode(void)
+{
+	uint8_t tmp_data[DATA_LEN_4];
+	uint8_t loop_count = 0;
+
+	I("%s: Start\n", __func__);
+
+	/* Disable write protect */
+	hx_s_core_fp._register_read(hx_s_ic_setup._addr_flash_protect,
+		tmp_data, DATA_LEN_4);
+	I("%s: read R%08XH, data=0x%02X%02X%02X%02X\n", __func__,
+		hx_s_ic_setup._addr_flash_protect,
+		tmp_data[3], tmp_data[2], tmp_data[1], tmp_data[0]);
+	tmp_data[0] = tmp_data[0] & 0xF0;
+	I("%s: write R%08XH, data=0x%02X%02X%02X%02X\n", __func__,
+		hx_s_ic_setup._addr_flash_protect,
+		tmp_data[3], tmp_data[2], tmp_data[1], tmp_data[0]);
+	hx_s_core_fp._register_write(hx_s_ic_setup._addr_flash_protect,
+		tmp_data, DATA_LEN_4);
+	/* Disable block protect */
+	hx_parse_assign_cmd(DATA_FLASH_SPI200_TRANS_FMT, tmp_data, DATA_LEN_4);
+	hx_s_core_fp._register_write(ADDR_FLASH_SPI200_TRANS_FMT,
+		tmp_data, DATA_LEN_4);
+	hx_parse_assign_cmd(DATA_FLASH_SPI200_TRANS_CTRL_2, tmp_data,
+		DATA_LEN_4);
+	hx_s_core_fp._register_write(ADDR_FLASH_SPI200_TRANS_CTRL,
+		tmp_data, DATA_LEN_4);
+
+	hx_parse_assign_cmd(DATA_FLASH_SPI200_CMD_2, tmp_data, DATA_LEN_4);
+	hx_s_core_fp._register_write(ADDR_FLASH_SPI200_CMD,
+		tmp_data, DATA_LEN_4);
+
+	hx_parse_assign_cmd(DATA_FLASH_SPI200_TRANS_CTRL_WRSR, tmp_data,
+		DATA_LEN_4);
+	hx_s_core_fp._register_write(ADDR_FLASH_SPI200_TRANS_CTRL,
+		tmp_data, DATA_LEN_4);
+
+	hx_parse_assign_cmd(DATA_CLEAR, tmp_data, DATA_LEN_4);
+	hx_s_core_fp._register_write(ADDR_FLASH_SPI200_DATA,
+		tmp_data, DATA_LEN_4);
+
+	hx_parse_assign_cmd(DATA_FLASH_SPI200_CMD_WRSR, tmp_data, DATA_LEN_4);
+	hx_s_core_fp._register_write(ADDR_FLASH_SPI200_CMD,
+		tmp_data, DATA_LEN_4);
+
+	/* Check block protect */
+	hx_parse_assign_cmd(DATA_FLASH_SPI200_TRANS_CTRL_6, tmp_data,
+		DATA_LEN_4);
+	hx_s_core_fp._register_write(ADDR_FLASH_SPI200_TRANS_CTRL,
+		tmp_data, DATA_LEN_4);
+
+	do {
+		hx_parse_assign_cmd(DATA_FLASH_SPI200_CMD_1, tmp_data,
+			DATA_LEN_4);
+		hx_s_core_fp._register_write(ADDR_FLASH_SPI200_CMD,
+			tmp_data, DATA_LEN_4);
+
+		hx_s_core_fp._register_read(ADDR_FLASH_SPI200_DATA,
+			tmp_data, DATA_LEN_4);
+		loop_count++;
+		if (loop_count == 100) {
+			W("%s: time out of loop_count: %d.\n",
+				__func__, loop_count);
+			break;
+		}
+		usleep_range(1000, 1100);
+	} while ((tmp_data[0] & 0x03) != 0x00);
+
+	if (tmp_data[0] != 0x00)
+		W("%s: Fail. value :0x%02X, loop_count: %d\n",
+			__func__, tmp_data[0], loop_count);
+	else
+		I("%s: Finish. loop_count %d.\n", __func__, loop_count);
+}
+
 void himax_mcu_chip_erase(void)
 {
 	uint8_t tmp_data[DATA_LEN_4] = {0};
@@ -1479,8 +1575,6 @@ bool himax_mcu_flash_programming(uint8_t *FW_content, int FW_Size)
 			hx_s_ic_setup._addr_flash_spi200_cmd,
 			tmp_data, DATA_LEN_4);
 
-
-
 		/*Programmable size = 1 page = 256 bytes,*/
 		/*word_number = 256 byte / 4 = 64*/
 		hx_parse_assign_cmd(
@@ -1570,11 +1664,15 @@ int himax_mcu_fts_ctpm_fw_upgrade_with_sys_fs(unsigned char *fw,
 
 	I("%s:Now Entering,size=%d\n", __func__, len);
 
-
 	hx_s_core_fp._ic_reset(0);
 
 	for (counter = 0; counter < 3; counter++) {
 		hx_s_core_fp._sense_off(true);
+		if (hx_s_core_fp._disable_flash_protected_mode != NULL) {
+			I("%s: Need to disable flash protected mode\n",
+				__func__);
+			hx_s_core_fp._disable_flash_protected_mode();
+		}
 		himax_flash_speed_set(HX_FLASH_SPEED_12p5M);
 		hx_s_core_fp._block_erase(0x00, len);
 		if (!hx_s_core_fp._flash_programming(fw, len)) {
@@ -1600,7 +1698,6 @@ int himax_mcu_fts_ctpm_fw_upgrade_with_sys_fs(unsigned char *fw,
 	hx_parse_assign_cmd(DATA_CLEAR, tmp_data, DATA_LEN_4);
 	hx_s_core_fp._assign_sorting_mode(tmp_data);
 
-
 	return burnFW_success;
 }
 
@@ -1608,6 +1705,11 @@ void himax_mcu_flash_dump_func(uint8_t local_flash_command,
 		int Flash_Size, uint8_t *flash_buffer)
 {
 	uint32_t page_prog_start = 0;
+
+	if (hx_s_core_fp._disable_flash_protected_mode != NULL) {
+		I("%s: Need to disable flash protected mode\n", __func__);
+		hx_s_core_fp._disable_flash_protected_mode();
+	}
 
 	hx_s_core_fp._sense_off(true);
 
@@ -1629,6 +1731,11 @@ bool himax_mcu_flash_lastdata_check(uint32_t size)
 	uint32_t temp_addr = 0;
 	uint32_t flash_page_len = 0x80;
 	uint8_t flash_tmp_buffer[128];
+
+	if (hx_s_core_fp._disable_flash_protected_mode != NULL) {
+		I("%s: Need to disable flash protected mode\n", __func__);
+		hx_s_core_fp._disable_flash_protected_mode();
+	}
 
 	if (size < flash_page_len) {
 		E("%s: flash size is wrong, terminated\n", __func__);
@@ -1702,25 +1809,29 @@ bool hx_bin_desc_data_get(uint32_t addr, const uint8_t *flash_buf)
 			case FW_CID:
 				hx_s_fwbin->addr_cid_ver_maj = flash_addr;
 				hx_s_fwbin->addr_cid_ver_min = flash_addr + 1;
-				I("%s: CID_VER in %lX\n", __func__,
-				hx_s_fwbin->addr_cid_ver_maj);
+				if (hx_s_ts->debug_log_level & BIT(6))
+					I("%s: CID_VER in %lX\n", __func__,
+					hx_s_fwbin->addr_cid_ver_maj);
 				break;
 			case FW_VER:
 				hx_s_fwbin->addr_fw_ver_maj = flash_addr;
 				hx_s_fwbin->addr_fw_ver_min = flash_addr + 1;
-				I("%s: FW_VER in %lX\n", __func__,
-				hx_s_fwbin->addr_fw_ver_maj);
+				if (hx_s_ts->debug_log_level & BIT(6))
+					I("%s: FW_VER in %lX\n", __func__,
+					hx_s_fwbin->addr_fw_ver_maj);
 				break;
 			case CFG_VER:
 				hx_s_fwbin->addr_cfg_ver_maj = flash_addr;
 				hx_s_fwbin->addr_cfg_ver_min = flash_addr + 1;
-				I("%s: CFG_VER in = %08lX\n", __func__,
-				hx_s_fwbin->addr_cfg_ver_maj);
+				if (hx_s_ts->debug_log_level & BIT(6))
+					I("%s: CFG_VER in = %08lX\n", __func__,
+					hx_s_fwbin->addr_cfg_ver_maj);
 				break;
 			case TP_CONFIG_TABLE:
 				hx_s_fwbin->addr_cfg_table = flash_addr;
-				I("%s: CONFIG_TABLE in %X\n",
-				__func__, hx_s_fwbin->addr_cfg_table);
+				if (hx_s_ts->debug_log_level & BIT(6))
+					I("%s: CONFIG_TABLE in %X\n",
+					__func__, hx_s_fwbin->addr_cfg_table);
 				break;
 			case TP_CONFIG_HW_OPT_CRC:
 				hx_s_fwbin->addr_cfg_table_hw_opt_crc =
@@ -1729,12 +1840,15 @@ bool hx_bin_desc_data_get(uint32_t addr, const uint8_t *flash_buf)
 				g_zf_opt_crc.fw_addr =
 					hx_s_fwbin->addr_cfg_table_hw_opt_crc;
 #endif
-				I("%s: OPT HW CRC in %X\n",
+				if (hx_s_ts->debug_log_level & BIT(6))
+					I("%s: OPT HW CRC in %X\n",
 					__func__,
 					hx_s_fwbin->addr_cfg_table_hw_opt_crc);
 				break;
 			default:
-				E("%s: map code fault\n", __func__);
+				if (hx_s_ts->debug_log_level & BIT(6))
+					I("%s: map code=%d, not match\n",
+					__func__, map_code);
 				break;
 			}
 		}
@@ -1810,8 +1924,8 @@ bool himax_mcu_get_DSRAM_data(uint8_t *info_data, bool DSRAM_Flag)
 	unsigned char tmp_data[DATA_LEN_4];
 	unsigned char end_data[DATA_LEN_4];
 	unsigned int max_bus_size = MAX_I2C_TRANS_SZ;
-	uint8_t x_num = hx_s_ic_data->rx_num;
-	uint8_t y_num = hx_s_ic_data->tx_num;
+	uint8_t x_num = hx_s_ic_data->rx_num * hx_s_ic_data->rx_ic_num;
+	uint8_t y_num = hx_s_ic_data->tx_num * hx_s_ic_data->tx_ic_num;
 	/*int m_key_num = 0;*/
 	unsigned int total_size = (x_num * y_num + x_num + y_num) * 2 + 4;
 	unsigned int data_size = (x_num * y_num + x_num + y_num) * 2;
@@ -1918,15 +2032,18 @@ bool himax_mcu_get_DSRAM_data(uint8_t *info_data, bool DSRAM_Flag)
 /* CORE_DRIVER */
 
 
+
 void himax_mcu_init_ic(void)
 {
 	I("%s: use default init.\n", __func__);
 }
 
+
 void himax_suspend_proc(bool suspended)
 {
 	I("%s: Entering!\n", __func__);
 }
+
 
 void himax_resume_proc(bool suspended)
 {
@@ -2020,6 +2137,13 @@ uint8_t himax_mcu_tp_info_check(void)
 	char data[DATA_LEN_4] = {0};
 	uint8_t err_cnt = 0;
 
+	hx_parse_assign_cmd(hx_s_ic_setup._addr_info_ic_num,
+		addr, DATA_LEN_4);
+	hx_s_core_fp._register_read(hx_s_ic_setup._addr_info_ic_num,
+		data, DATA_LEN_4);
+	hx_s_ic_data->fw_rx_ic_num = data[2];
+	hx_s_ic_data->fw_tx_ic_num = data[3];
+
 	hx_parse_assign_cmd(hx_s_ic_setup._addr_info_channel_num,
 		addr, DATA_LEN_4);
 	hx_s_core_fp._register_read(hx_s_ic_setup._addr_info_channel_num,
@@ -2050,6 +2174,18 @@ uint8_t himax_mcu_tp_info_check(void)
 	hx_s_core_fp._register_read(hx_s_ic_setup._addr_info_def_stylus,
 		data, DATA_LEN_4);
 	hx_s_ic_data->fw_stylus_func = data[3];
+
+	if (hx_s_ic_data->rx_ic_num != hx_s_ic_data->fw_rx_ic_num) {
+		err_cnt++;
+		W("%s: RX IC NUM, Set = %d ; FW = %d", __func__,
+			hx_s_ic_data->rx_ic_num, hx_s_ic_data->fw_rx_ic_num);
+	}
+
+	if (hx_s_ic_data->tx_ic_num != hx_s_ic_data->fw_tx_ic_num) {
+		err_cnt++;
+		W("%s: TX IC NUM, Set = %d ; FW = %d", __func__,
+			hx_s_ic_data->tx_ic_num, hx_s_ic_data->fw_tx_ic_num);
+	}
 
 	if (hx_s_ic_data->rx_num != hx_s_ic_data->fw_rx_num) {
 		err_cnt++;
@@ -2124,6 +2260,12 @@ uint8_t himax_mcu_tp_info_check(void)
 void himax_mcu_touch_information(void)
 {
 	I("%s:Check need to set FIX infor or not\n", __func__);
+	if (hx_s_ic_data->rx_ic_num == 0xFFFFFFFF)
+		hx_s_ic_data->rx_ic_num = FIX_HX_RX_IC_NUM;
+
+	if (hx_s_ic_data->tx_ic_num == 0xFFFFFFFF)
+		hx_s_ic_data->tx_ic_num = FIX_HX_TX_IC_NUM;
+
 	if (hx_s_ic_data->rx_num == 0xFFFFFFFF)
 		hx_s_ic_data->rx_num = FIX_HX_RX_NUM;
 
@@ -3031,7 +3173,7 @@ uint32_t himax_mcu_wait_sorting_mode(uint8_t checktype, char **str_mode)
 		}
 		count++;
 		msleep(50);
-	} while (count < 50);
+	} while (count < 200);
 
 	if (hx_s_ts->debug_log_level & BIT(4))
 		I("%s:end\n", __func__);

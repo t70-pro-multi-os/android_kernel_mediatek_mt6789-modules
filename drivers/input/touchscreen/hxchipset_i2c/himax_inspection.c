@@ -35,9 +35,10 @@ bool g_file_w_flag;
 static char g_file_path[256];
 static char g_rslt_log[256];
 static char g_start_log[512];
-#define FAIL_IN_INDEX "%s: %s FAIL in index %d\n"
-#define FAIL_IN_INDEX_CRTRA \
-	"%s: %s FAIL in index %d,max=%d, min=%d, RAW=%d\n"
+#define FAIL_IN_MUTUAL_CRTRA \
+	"%s: %s FAIL in x,y(%d,%d), criteria(%d,%d), top/bot(%d,%d), RAW=%d\n"
+#define FAIL_IN_SELF_CRTRA \
+	"%s: %s FAIL in %s:%d, criteria(%d,%d), top/bot(%d,%d), RAW=%d\n"
 
 /*Need to map THP_INSPECTION_ENUM*/
 static char *g_hx_inspt_mode[] = {
@@ -231,6 +232,7 @@ static int hx_check_self_test_item(int type)
 	return ret;
 }
 
+
 static int hx_check_has_self(int type)
 {
 	int ret;
@@ -259,6 +261,7 @@ static int hx_check_has_self(int type)
 	return ret;
 }
 
+
 int hx_check_char_val(char input)
 {
 	int result = NO_ERR;
@@ -278,6 +281,7 @@ int hx_check_char_val(char input)
 END:
 	return result;
 }
+
 
 #ifdef HX_INSPT_DBG
 static int hx_print_crtra_after_parsing(void)
@@ -306,7 +310,8 @@ static int hx_print_crtra_after_parsing(void)
 void himax_get_arraydata_edge(const int *RAW)
 {
 	int temp, i, j;
-	int len = hx_s_ic_data->rx_num * hx_s_ic_data->tx_num;
+	int len = hx_s_ic_data->rx_num * hx_s_ic_data->rx_ic_num
+		* hx_s_ic_data->tx_num * hx_s_ic_data->tx_ic_num;
 	int *ArrayData;
 
 	ArrayData = kcalloc(len, sizeof(int), GFP_KERNEL);
@@ -365,9 +370,9 @@ static int hx_test_data_get(int RAW[], char *start_log, char *result,
 			"ERROR: get dsram fail");
 	} else {
 		for (i = 0;
-			i < hx_s_ic_data->tx_num*hx_s_ic_data->rx_num;
+			i < hx_s_ic_data->tx_num * hx_s_ic_data->tx_ic_num * hx_s_ic_data->rx_num * hx_s_ic_data->rx_ic_num;
 			i++) {
-			if (i > 1 && ((i + 1) % hx_s_ic_data->rx_num) == 0)
+			if (i > 1 && ((i + 1) % hx_s_ic_data->rx_num * hx_s_ic_data->rx_ic_num) == 0)
 				len += snprintf((testdata + len), SZ_SIZE - len,
 					"%5d,\n", RAW[i]);
 			else
@@ -378,12 +383,12 @@ static int hx_test_data_get(int RAW[], char *start_log, char *result,
 			len += snprintf((testdata + len), SZ_SIZE - len,
 				"Self-RX:");
 			for (i = 0;
-				i < hx_s_ic_data->rx_num;
+				i < hx_s_ic_data->rx_num * hx_s_ic_data->rx_ic_num;
 				i++) {
 				len += snprintf((testdata + len), SZ_SIZE - len,
 					"%5d,", RAW[i +
-					(hx_s_ic_data->tx_num *
-					hx_s_ic_data->rx_num)]
+					(hx_s_ic_data->rx_num * hx_s_ic_data->rx_ic_num *
+					hx_s_ic_data->tx_num * hx_s_ic_data->tx_ic_num)]
 					);
 			}
 			len += snprintf((testdata + len), SZ_SIZE - len,
@@ -396,9 +401,9 @@ static int hx_test_data_get(int RAW[], char *start_log, char *result,
 				i++) {
 				len += snprintf((testdata + len), SZ_SIZE - len,
 					"%5d,", RAW[i +
-					(hx_s_ic_data->tx_num *
-					hx_s_ic_data->rx_num) +
-					hx_s_ic_data->rx_num]
+					(hx_s_ic_data->rx_num * hx_s_ic_data->rx_ic_num *
+					hx_s_ic_data->tx_num * hx_s_ic_data->tx_ic_num) +
+					hx_s_ic_data->rx_num * hx_s_ic_data->rx_ic_num]
 					);
 			}
 			len += snprintf((testdata + len), SZ_SIZE - len, "\n");
@@ -406,6 +411,8 @@ static int hx_test_data_get(int RAW[], char *start_log, char *result,
 	}
 
 	len += snprintf((testdata + len), SZ_SIZE - len, "\n%s\n", result);
+	len += snprintf((testdata + len), SZ_SIZE - len,
+		"============================================================\n");
 	memcpy(&g_rslt_data[g_rslt_data_len], testdata, len);
 	g_rslt_data_len += len;
 
@@ -425,14 +432,13 @@ static int hx_test_data_get(int RAW[], char *start_log, char *result,
 	return NO_ERR;
 }
 
-
 static void himax_raw_data_dbg(int RAW[])
 {
 	uint32_t i = 0;
 	uint32_t j = 0;
 	uint32_t index = 0;
 
-	for (j = 0; j < hx_s_ic_data->rx_num; j++) {
+	for (j = 0; j < hx_s_ic_data->rx_num * hx_s_ic_data->rx_ic_num; j++) {
 		if (j == 0)
 			PI("      RX%2d", j + 1);
 		else
@@ -442,14 +448,15 @@ static void himax_raw_data_dbg(int RAW[])
 
 	for (i = 0; i < hx_s_ic_data->tx_num; i++) {
 		PI("TX%2d", i + 1);
-		for (j = 0; j < hx_s_ic_data->rx_num; j++) {
+		for (j = 0; j < hx_s_ic_data->rx_num * hx_s_ic_data->rx_ic_num;
+			j++) {
 			PI("%5d ", RAW[index]);
 			index++;
 		}
 		PI("\n");
 	}
 
-	for (i = 0; i < hx_s_ic_data->rx_num; i++) {
+	for (i = 0; i < hx_s_ic_data->rx_num * hx_s_ic_data->rx_ic_num; i++) {
 		if (i == 0)
 			PI("RX: %2d", RAW[index]);
 		else
@@ -501,7 +508,8 @@ static uint32_t himax_get_rawdata(int RAW[], uint32_t len, uint8_t checktype)
 			RAW[i] = tmp_rawdata[(i * 2) + 1]<<8 |
 				tmp_rawdata[(i * 2)];
 
-		if (i < (len - hx_s_ic_data->rx_num - hx_s_ic_data->tx_num)) {
+		if (i < (len - hx_s_ic_data->rx_num * hx_s_ic_data->rx_ic_num
+			- hx_s_ic_data->tx_num * hx_s_ic_data->tx_ic_num)) {
 			if (i == 0)
 				Min_DATA = Max_DATA = RAW[0];
 			else if (RAW[i] > Max_DATA)
@@ -524,7 +532,6 @@ DIRECT_END:
 		return HX_INSP_EGETRAW;
 
 }
-
 
 static void himax_bank_search_set(uint16_t Nframe, uint8_t checktype)
 {
@@ -687,7 +694,7 @@ static void himax_cal_gap_data_vertical(int start, int end_idx, int direct,
 		const uint32_t *org_raw, uint32_t *result_raw)
 {
 	int i = 0;
-	int rx_num = hx_s_ic_data->rx_num;
+	int rx_num = hx_s_ic_data->rx_num * hx_s_ic_data->rx_ic_num;
 
 	I("%s:start=%d,end_idx=%d\n", __func__, start, end_idx);
 
@@ -717,8 +724,8 @@ static int himax_gap_test_vertical_raw(int test_type, int *org_raw)
 	uint32_t i = 0;
 	int ret_val = NO_ERR;
 
-	uint32_t tx_num = hx_s_ic_data->tx_num;
-	uint32_t rx_num = hx_s_ic_data->rx_num;
+	uint32_t tx_num = hx_s_ic_data->tx_num * hx_s_ic_data->tx_ic_num;
+	uint32_t rx_num = hx_s_ic_data->rx_num * hx_s_ic_data->rx_ic_num;
 
 	g_gap_vertical_part = kcalloc(g_gap_vertical_partial,
 		sizeof(int), GFP_KERNEL);
@@ -800,8 +807,8 @@ static void himax_cal_gap_data_horizontal(int start, int end_idx, int direct,
 {
 	int i;
 	int j = 0;
-	int rx_num = hx_s_ic_data->rx_num;
-	int tx_num = hx_s_ic_data->tx_num;
+	int rx_num = hx_s_ic_data->rx_num * hx_s_ic_data->rx_ic_num;
+	int tx_num = hx_s_ic_data->tx_num * hx_s_ic_data->tx_ic_num;
 
 	I("start=%d,end_idx=%d\n", start, end_idx);
 
@@ -829,8 +836,8 @@ static void himax_cal_gap_data_horizontal(int start, int end_idx, int direct,
 
 static int himax_gap_test_honrizontal_raw(int test_type, int *raw)
 {
-	uint32_t rx_num = hx_s_ic_data->rx_num;
-	uint32_t tx_num = hx_s_ic_data->tx_num;
+	uint32_t rx_num = hx_s_ic_data->rx_num * hx_s_ic_data->rx_ic_num;
+	uint32_t tx_num = hx_s_ic_data->tx_num * hx_s_ic_data->tx_ic_num;
 	int tmp_start = 0;
 	int tmp_end_idx = 0;
 	uint32_t i_partial = 0;
@@ -911,8 +918,10 @@ static uint32_t himax_data_compare(uint8_t checktype, int *RAW)
 	int idx_min = 0;
 	int self_idx_max = 0;
 	int self_idx_min = 0;
-	int block_num = hx_s_ic_data->tx_num * hx_s_ic_data->rx_num;
-	int self_block_num = hx_s_ic_data->tx_num + hx_s_ic_data->rx_num;
+	int block_num = hx_s_ic_data->tx_num * hx_s_ic_data->rx_num
+		* hx_s_ic_data->rx_ic_num;
+	int self_block_num = hx_s_ic_data->tx_num + hx_s_ic_data->rx_num
+		* hx_s_ic_data->rx_ic_num;
 	uint16_t palm_num = 0;
 	uint16_t noise_count = 0;
 	uint32_t ret_val = HX_INSP_OK;
@@ -921,7 +930,6 @@ static uint32_t himax_data_compare(uint8_t checktype, int *RAW)
 	int bot = 0;
 	uint16_t noisemax = 100;
 	uint16_t recal_thx = 100;
-
 
 	switch (checktype) {
 	case HX_SORTING:
@@ -1058,11 +1066,11 @@ static uint32_t himax_data_compare(uint8_t checktype, int *RAW)
 		}
 		break;
 	default:
-		I("%s: %s:no need, skip\n", __func__,
-			g_hx_inspt_mode[checktype]);
+		if (hx_s_ts->debug_log_level & BIT(4))
+			I("%s: %s:no more data process\n", __func__,
+				g_hx_inspt_mode[checktype]);
 		break;
 	}
-
 
 	/* specific test*/
 	switch (checktype) {
@@ -1091,19 +1099,19 @@ static uint32_t himax_data_compare(uint8_t checktype, int *RAW)
 		recal_thx = wet_val[1];
 		I("noisemax = %d, recal_thx=%d\n", noisemax, recal_thx);
 		palm_num = hx_s_core_fp._get_palm_num();
-		for (i = 0; i < (hx_s_ic_data->tx_num * hx_s_ic_data->rx_num);
-		i++) {
+		for (i = 0; i < (hx_s_ic_data->tx_num * hx_s_ic_data->rx_num
+		* hx_s_ic_data->rx_ic_num); i++) {
 			if ((int)RAW[i] > noisemax) {
-				E("[%d] = Raw=%d, noisemax=%d\n",
+				W("[%d]: data=%d > noisemax=%d\n",
 					i,
 					RAW[i], noisemax);
 				noise_count++;
 			}
 		}
-		I("noise_count=%d\n", noise_count);
 		if (noise_count > palm_num) {
-			E("%s: noise test FAIL\n", __func__);
-			ret_val = HX_INSP_ESPEC;
+			E("%s: Palm test FAIL, criteria=%d, noise_count=%d\n",
+				__func__, palm_num, noise_count);
+			ret_val = HX_INSP_EPALM;
 			break;
 		}
 	/*	snprintf(g_start_log, 256 * sizeof(char), "\n Threshold = %d\n",
@@ -1111,9 +1119,8 @@ static uint32_t himax_data_compare(uint8_t checktype, int *RAW)
 	 */
 		/*Check weightingt*/
 		if (hx_s_core_fp._get_noise_weight_test(checktype) < 0) {
-			I("%s: %s FAIL %X\n", __func__,
-				g_hx_inspt_mode[checktype], ret_val);
-			ret_val = HX_INSP_ESPEC;
+			E("%s:Weight test FAIL\n", __func__);
+			ret_val = HX_INSP_EWEIGHT;
 			break;
 		}
 		break;
@@ -1126,13 +1133,17 @@ static uint32_t himax_data_compare(uint8_t checktype, int *RAW)
 		block_num = hx_s_ic_data->ic_adc_num;
 		break;
 	default:
-		I("%s: %s:no need,, skip\n", __func__,
-			g_hx_inspt_mode[checktype]);
+		if (hx_s_ts->debug_log_level & BIT(4))
+			I("%s: %s:no need special item\n", __func__,
+				g_hx_inspt_mode[checktype]);
 		break;
 
 	}
 
-	if (ret_val == HX_INSP_ESPEC) {
+	if (ret_val == HX_INSP_EWEIGHT || ret_val == HX_INSP_EPALM) {
+		E("%s: WT or PALM test FAIL= %X!\n", __func__, ret_val);
+		goto END;
+	} else if (ret_val == HX_INSP_ESPEC) {
 		E("%s: data prepare error!\n", __func__);
 		goto END;
 	} else if (checktype == HX_GAPTEST_RAW) {
@@ -1166,16 +1177,13 @@ static uint32_t himax_data_compare(uint8_t checktype, int *RAW)
 		if ((int)RAW[i] > top
 		|| (int)RAW[i] < bot
 			) {
-			if (hx_s_ts->debug_log_level & BIT(4)) {
-				E(FAIL_IN_INDEX_CRTRA, __func__,
-				g_hx_inspt_mode[checktype], i
-				, g_inspt_crtra[idx_max][i]
-				, g_inspt_crtra[idx_min][i]
-				, RAW[i]);
-			} else {
-				E(FAIL_IN_INDEX, __func__,
-				g_hx_inspt_mode[checktype], i);
-			}
+			E(FAIL_IN_MUTUAL_CRTRA, __func__,
+				g_hx_inspt_mode[checktype],
+				i % hx_s_ic_data->rx_num * hx_s_ic_data->rx_ic_num,
+				i / hx_s_ic_data->rx_num * hx_s_ic_data->rx_ic_num,
+				g_inspt_crtra[idx_max][i],
+				g_inspt_crtra[idx_min][i],
+				top, bot, RAW[i]);
 			ret_val = HX_INSP_ESPEC;
 			break;
 		}
@@ -1206,16 +1214,17 @@ static uint32_t himax_data_compare(uint8_t checktype, int *RAW)
 			if ((int)RAW[i + block_num] > top
 			|| (int)RAW[i + block_num] < bot
 				) {
-				if (hx_s_ts->debug_log_level & BIT(4)) {
-					E(FAIL_IN_INDEX_CRTRA, __func__,
-					g_hx_inspt_mode[checktype], i
-					, g_inspt_crtra[self_idx_max][i]
-					, g_inspt_crtra[self_idx_min][i]
-					, RAW[i + block_num]);
-				} else {
-					E(FAIL_IN_INDEX, __func__,
-					g_hx_inspt_mode[checktype], i);
-				}
+				E(FAIL_IN_SELF_CRTRA, __func__,
+					g_hx_inspt_mode[checktype],
+					(i == hx_s_ic_data->rx_num
+					* hx_s_ic_data->rx_ic_num) ? "RX" : "TX",
+					(i == hx_s_ic_data->rx_num
+					* hx_s_ic_data->rx_ic_num) ? i
+					: i - hx_s_ic_data->rx_num
+					* hx_s_ic_data->rx_ic_num,
+					g_inspt_crtra[self_idx_max][i],
+					g_inspt_crtra[self_idx_min][i],
+					top, bot, RAW[i + block_num]);
 				ret_val = HX_INSP_ESPEC;
 				break;
 			}
@@ -1248,7 +1257,6 @@ static int himax_get_max_dc(void)
 {
 	uint8_t tmp_data[DATA_LEN_4];
 	int dc_max = 0;
-
 
 	hx_s_core_fp._register_read(hx_s_ic_setup._addr_max_dc,
 		tmp_data, DATA_LEN_4);
@@ -1392,6 +1400,12 @@ fail_retry:
 	I("%s: Init OK, start to test!\n", __func__);
 
 	ret_val = himax_data_compare(checktype, RAW);
+	if (ret_val == HX_INSP_EWEIGHT || ret_val == HX_INSP_EPALM) {
+		len += snprintf(g_start_log + len, sizeof(g_start_log) - len,
+			"%s:err code= %X,\n", g_hx_inspt_mode[checktype],
+			ret_val);
+		ret_val = HX_INSP_ESPEC;
+	}
 
 	himax_get_arraydata_edge(RAW);
 
@@ -1473,6 +1487,7 @@ static int hx_crtra_get(char *result, int himax_count_type, int comprae_data)
 
 	return HX_INSP_OK;
 }
+
 
 static int hx_check_criteria(const struct firmware *file_entry,
 	const char *start_str, int tx_num, int rx_num)
@@ -1560,6 +1575,7 @@ END:
 	return result;
 }
 
+
 static int himax_parse_criteria_str(int match_start, int hx_str_len,
 	const struct firmware *file_entry, int tx_num, int rx_num)
 {
@@ -1589,6 +1605,23 @@ static int himax_parse_criteria_str(int match_start, int hx_str_len,
 		return HX_INSP_EFILE;
 	}
 	g_inspt_crtra_flag[crtra_id] = 1;
+	if (g_inspt_crtra[crtra_id] != NULL) {
+		E("%s,%d: Memory allocation %d already exist!\n",
+			__func__, __LINE__, crtra_id);
+		err = HX_INSP_MEMALLCTFAIL;
+		goto END;
+	}
+	g_inspt_crtra[crtra_id] = kcalloc(hx_s_ic_data->tx_num
+		* hx_s_ic_data->tx_ic_num * hx_s_ic_data->rx_num
+		* hx_s_ic_data->rx_ic_num, sizeof(int), GFP_KERNEL);
+	if (g_inspt_crtra[crtra_id] == NULL) {
+		E("%s,%d: Memory allocation %d falied!\n",
+			__func__, __LINE__, crtra_id);
+		err = HX_INSP_MEMALLCTFAIL;
+		goto END;
+	}
+	I("%s:g_inspt_crtra[%d]=%s\n", __func__, crtra_id,
+		g_hx_inspt_crtra_name[crtra_id]);
 
 	str_data = str_data + hx_str_len + 1;
 
@@ -1694,6 +1727,7 @@ static int himax_parse_criteria_str(int match_start, int hx_str_len,
 		}
 	}
 
+END:
 	if (hx_s_ts->debug_log_level & BIT(4))
 		I("%s,END\n", __func__);
 	return err;
@@ -1981,10 +2015,13 @@ END:
 	}
 	if (parse_succ == -1) {
 		g_str_crtra_ver = kzalloc(sizeof(char) * (12), GFP_KERNEL);
-		strlcpy(g_str_crtra_ver, "No Version", 12);
+		strscpy_pad(g_str_crtra_ver, "No Version", 12);
 	} else {
-		g_str_crtra_ver = kzalloc(sizeof(char) *
-			(match_end - match_start), GFP_KERNEL);
+		/* strcpy_idx() left the version string at the head of line */
+		g_str_crtra_ver = kzalloc(
+			sizeof(char) *
+			(match_end - match_start),
+			GFP_KERNEL);
 		memcpy(g_str_crtra_ver, line, sizeof(char) *
 			(match_end - match_start));
 	}
@@ -1992,7 +2029,6 @@ END:
 
 	kfree(line);
 }
-
 static int himax_parse_criteria(const struct firmware *file_entry)
 {
 	int ret = 0;
@@ -2000,10 +2036,9 @@ static int himax_parse_criteria(const struct firmware *file_entry)
 	int start_str_len = 0;
 	int match_start = -1;
 	char *start_ptr = NULL;
-	int tx_num = hx_s_ic_data->tx_num;
-	int rx_num = hx_s_ic_data->rx_num;
+	int tx_num = hx_s_ic_data->tx_num * hx_s_ic_data->tx_ic_num;
+	int rx_num = hx_s_ic_data->rx_num * hx_s_ic_data->rx_ic_num;
 	char *chk_ptr;
-
 
 	himax_parse_criteria_version(file_entry);
 	if (himax_parse_criteria_setting(file_entry) == HX_INSP_EFILE) {
@@ -2027,11 +2062,14 @@ static int himax_parse_criteria(const struct firmware *file_entry)
 				I("Now run to self!\n");
 				tx_num = 1;
 				rx_num = hx_s_ic_data->rx_num
+					* hx_s_ic_data->rx_ic_num
 					+ hx_s_ic_data->tx_num;
 			} else {
 				I("Now run to mutual!\n");
-				tx_num = hx_s_ic_data->tx_num;
-				rx_num = hx_s_ic_data->rx_num;
+				tx_num = hx_s_ic_data->tx_num
+					* hx_s_ic_data->tx_ic_num;
+				rx_num = hx_s_ic_data->rx_num
+					* hx_s_ic_data->rx_ic_num;
 			}
 			ret |= himax_parse_criteria_str(match_start,
 				start_str_len, file_entry,
@@ -2114,7 +2152,6 @@ static int himax_test_item_chk(int csv_test)
 	g_test_item_flag[HX_SELF_ABS_NOISE] &=
 		(g_inspt_crtra_flag[IDX_SELF_ABS_NOISEMIN] == 1
 		&& g_inspt_crtra_flag[IDX_SELF_ABS_NOISEMAX] == 1) ? 1 : 0;
-
 
 	g_test_item_flag[HX_SORTING] &=
 		(g_inspt_crtra_flag[IDX_SORTMIN] == 1
@@ -2213,7 +2250,9 @@ static void hx_print_criteria_ver(void)
 	}
 
 	len += snprintf(prt_data + len, buf_size - len,
-			"Version : %s\n", g_str_crtra_ver);
+			"Criteria Version : %s\n", g_str_crtra_ver);
+	len += snprintf(prt_data + len, buf_size - len,
+			"============================================================\n");
 
 	memcpy(&g_rslt_data[0], prt_data, len);
 	g_rslt_data_len = len;
@@ -2222,7 +2261,6 @@ static void hx_print_criteria_ver(void)
 	kfree(prt_data);
 }
 
-#if defined(HX_ZERO_FLASH)
 static void hx_print_fw_info(void)
 {
 	uint32_t len = 0;
@@ -2317,6 +2355,8 @@ static void hx_print_fw_info(void)
 			"Project = %s\n", proj_info);
 		I("Project = %s\n", proj_info);
 	}
+	len += snprintf(prt_data + len, buf_size - len,
+		"============================================================\n");
 
 	memcpy(&g_rslt_data[g_rslt_data_len], prt_data, len);
 	g_rslt_data_len += len;
@@ -2324,7 +2364,7 @@ static void hx_print_fw_info(void)
 
 	kfree(prt_data);
 }
-#endif
+
 #if defined(HX_RW_FILE)
 static char *get_date_time_str(void)
 {
@@ -2343,6 +2383,47 @@ static char *get_date_time_str(void)
 	return time_data_buf;
 }
 #endif
+
+/* append the PASS/FAIL/SKIP summary of the test items to the result log */
+static void arrange_test(uint32_t rslt, int last_idx)
+{
+	uint32_t len = 0;
+	char *prt_data = NULL;
+	int buf_size = 1024;
+	uint32_t j = 0;
+
+	prt_data = kzalloc(sizeof(char) * (buf_size), GFP_KERNEL);
+	if (prt_data == NULL) {
+		E("%s: Memory allocation falied!\n", __func__);
+		return;
+	}
+
+	for (j = 0; j < g_hx_criteria_item - 1; j++) {
+		if (j == hx_check_has_self(j))
+			continue;
+		if (g_test_item_flag[j] == 1) {
+			if (j <= last_idx) {
+				len += snprintf(prt_data + len, buf_size - len,
+					"%s : %s\n", g_hx_inspt_mode[j],
+					(rslt & (1 << j)) ? "FAIL" : "PASS");
+			} else {
+				len += snprintf(prt_data + len, buf_size - len,
+					"%s : %s\n", g_hx_inspt_mode[j], "SKIP");
+			}
+		}
+	}
+	len += snprintf(prt_data + len, buf_size - len,
+		"============================================================\n");
+
+	memcpy(&g_rslt_data[g_rslt_data_len], prt_data, len);
+	g_rslt_data_len += len;
+	I("%s: g_rslt_data_len=%d!\n", __func__, g_rslt_data_len);
+
+	kfree(prt_data);
+}
+
+
+
 static int himax_self_test_data_init(void)
 {
 	const struct firmware *file_entry = NULL;
@@ -2352,12 +2433,14 @@ static int himax_self_test_data_init(void)
 	int ret = HX_INSP_OK;
 	int err = 0;
 	int i = 0;
+	int test_item_num = 0;
 
 	/*
 	 * 5: one value will not over than 99999, so get this size of string
 	 * 2: get twice size
 	 */
-	g_1kind_raw_size = 5 * hx_s_ic_data->rx_num * hx_s_ic_data->tx_num * 2;
+	g_1kind_raw_size = 5 * hx_s_ic_data->rx_num * hx_s_ic_data->rx_ic_num
+		* hx_s_ic_data->tx_num * 2;
 
 	/* get test item and its items of criteria*/
 	g_hx_criteria_item = hx_get_size_str_arr(g_hx_inspt_mode);
@@ -2389,37 +2472,6 @@ static int himax_self_test_data_init(void)
 		goto err_malloc_inspection_criteria;
 	}
 
-	for (i = 0; i < g_hx_criteria_size; i++) {
-		g_inspt_crtra[i] = kcalloc((hx_s_ic_data->tx_num
-				* hx_s_ic_data->rx_num),
-				sizeof(int), GFP_KERNEL);
-		if (g_inspt_crtra[i] == NULL) {
-			E("%s,%d: Memory allocation %d falied!\n",
-				__func__, __LINE__, i);
-			ret = HX_INSP_MEMALLCTFAIL;
-			goto err_malloc_inspection_criteria2;
-		}
-	}
-
-	g_rslt_data_len = 0;
-
-	if (g_rslt_data == NULL) {
-		I("1st, init log buffer!\n");
-		g_rslt_data = vmalloc(
-			g_1kind_raw_size * g_hx_criteria_item * sizeof(char)
-			);
-		if (g_rslt_data == NULL) {
-			E("%s,%d: Memory allocation falied!\n",
-				__func__, __LINE__);
-			ret = HX_INSP_MEMALLCTFAIL;
-			goto err_malloc_rslt_data;
-		}
-	} else {
-		I("N-times, reset log buffer!\n");
-		memset(g_rslt_data, 0x00,
-			g_1kind_raw_size * g_hx_criteria_item);
-	}
-
 	setting_sz = hx_get_size_str_arr(g_hx_inspt_setting_name);
 	I("There are %d kinds of setting items\n", setting_sz);
 	g_hx_inspt_setting_val = kcalloc(setting_sz, sizeof(int),
@@ -2432,11 +2484,6 @@ static int himax_self_test_data_init(void)
 	for (i = 0 ; i < setting_sz; i++)
 		g_hx_inspt_setting_val[i] = -1;
 
-	I("%s: initialize g_rslt_data, length = %d\n",
-		__func__, g_1kind_raw_size * g_hx_criteria_item);
-	memset(g_rslt_data, 0x00,
-		g_1kind_raw_size * g_hx_criteria_item * sizeof(char));
-
 	/* default path is /system/etc/firmware */
 	/* request criteria file*/
 
@@ -2445,7 +2492,7 @@ static int himax_self_test_data_init(void)
 		E("%s,Fail to get %s\n", __func__, file_name);
 		I("No criteria file file");
 		ret = HX_INSP_EFILE;
-		goto err_open_criteria_file;
+		goto err_get_criteria_file;
 	} else {
 		I("%s,Success to get %s\n", __func__, file_name);
 		/* parsing criteria from file .csv*/
@@ -2453,12 +2500,37 @@ static int himax_self_test_data_init(void)
 		release_firmware(file_entry);
 		if (ret > 0)
 			goto err_open_criteria_file;
-		if (himax_test_item_chk(true) == 0) {
+		test_item_num = himax_test_item_chk(true);
+		if (test_item_num == 0) {
 			E("%s: Criteira is empty!\n", __func__);
 			ret = HX_INSP_EFILE;
 			goto err_open_criteria_file;
 		}
 	}
+
+	g_rslt_data_len = 0;
+
+	if (g_rslt_data == NULL) {
+		I("1st, init log buffer!\n");
+		g_rslt_data = vmalloc(
+			g_1kind_raw_size * test_item_num * sizeof(char)
+			);
+		if (g_rslt_data == NULL) {
+			E("%s,%d: Memory allocation falied!\n",
+				__func__, __LINE__);
+			ret = HX_INSP_MEMALLCTFAIL;
+			goto err_open_criteria_file;
+		}
+	} else {
+		I("N-times, reset log buffer!\n");
+		memset(g_rslt_data, 0x00,
+			g_1kind_raw_size * test_item_num);
+	}
+
+	I("%s: initialize g_rslt_data, length = %d\n",
+		__func__, g_1kind_raw_size * test_item_num);
+	memset(g_rslt_data, 0x00,
+		g_1kind_raw_size * test_item_num * sizeof(char));
 
 	if (hx_s_ts->debug_log_level & BIT(4)) {
 		/* print get criteria string */
@@ -2477,20 +2549,16 @@ static int himax_self_test_data_init(void)
 	return ret;
 
 err_open_criteria_file:
-	kfree(g_hx_inspt_setting_val);
-	g_hx_inspt_setting_val = NULL;
-err_malloc_inspection_setting_val:
-	vfree(g_rslt_data);
-	g_rslt_data = NULL;
-err_malloc_rslt_data:
-
-err_malloc_inspection_criteria2:
 	for (i = 0; i < g_hx_criteria_size; i++) {
 		if (g_inspt_crtra[i] != NULL) {
 			kfree(g_inspt_crtra[i]);
 			g_inspt_crtra[i] = NULL;
 		}
 	}
+err_get_criteria_file:
+	kfree(g_hx_inspt_setting_val);
+	g_hx_inspt_setting_val = NULL;
+err_malloc_inspection_setting_val:
 	kfree(g_inspt_crtra);
 	g_inspt_crtra = NULL;
 err_malloc_inspection_criteria:
@@ -2540,8 +2608,10 @@ static void himax_self_test_data_deinit(void)
 static int himax_chip_self_test(struct seq_file *s, void *v)
 {
 	int ret = HX_INSP_OK;
-	uint32_t test_size = hx_s_ic_data->tx_num	* hx_s_ic_data->rx_num
-			+ hx_s_ic_data->tx_num + hx_s_ic_data->rx_num;
+	uint32_t test_size = hx_s_ic_data->tx_num * hx_s_ic_data->tx_ic_num
+			+ hx_s_ic_data->rx_num * hx_s_ic_data->rx_ic_num
+			+ (hx_s_ic_data->rx_num * hx_s_ic_data->rx_ic_num)
+			* (hx_s_ic_data->tx_num * hx_s_ic_data->tx_ic_num);
 	int i = 0;
 	int j = 0;
 #if defined(HX_RW_FILE)
@@ -2564,6 +2634,7 @@ static int himax_chip_self_test(struct seq_file *s, void *v)
 		goto END;
 	}
 
+	hx_print_criteria_ver();
 #if defined(HX_ZERO_FLASH)
 	ret = hx_s_core_fp._0f_op_file_dirly(hx_s_ts->mp_fw_name);
 	if (ret) {
@@ -2574,9 +2645,10 @@ static int himax_chip_self_test(struct seq_file *s, void *v)
 	g_mp_fw_ver = (hx_s_ic_data->vendor_cid_maj_ver << 8
 		| hx_s_ic_data->vendor_cid_min_ver);
 #else
-	hx_s_core_fp._show_FW_ver();
+	hx_s_core_fp._read_FW_ver();
 #endif
-	hx_print_criteria_ver();
+	/* output FW version */
+	hx_print_fw_info();
 
 	/*Do normal test items*/
 	for (i = 0; i < g_hx_criteria_item; i++) {
@@ -2637,6 +2709,7 @@ SELF_TEST_LP_FAIL:
 	}
 
 SELF_TEST_FAIL:
+	arrange_test(rslt, i);
 
 #if defined(HX_RW_FILE)
 	memset(g_file_path, 0, 256);
@@ -2656,12 +2729,6 @@ SELF_TEST_FAIL:
 			g_file_w_flag = false;
 		}
 	}
-#else
-	I("%s:No support RW file\n", __func__);
-#endif
-#if defined(HX_ZERO_FLASH)
-	/* output FW version */
-	hx_print_fw_info();
 #endif
 
 #if defined(HX_RW_FILE)
@@ -2676,6 +2743,7 @@ SELF_TEST_FAIL:
 		I("file wrong, skip close!\n");
 	}
 #endif
+
 
 #if defined(HX_ZERO_FLASH)
 UPDATE_MPFW_FAIL:
@@ -2716,6 +2784,7 @@ UPDATE_MPFW_FAIL:
 
 	seq_printf(s, "Version : %s\n", g_str_crtra_ver);
 
+
 #if defined(HX_ZERO_FLASH)
 	if (hx_s_ts->debug_log_level & BIT(4))
 		seq_printf(s, "MP FW CID : 0x%04X\n", g_mp_fw_ver);
@@ -2751,6 +2820,7 @@ END:
 	I("%s:OUT\n", __func__);
 	return ret;
 }
+
 
 void himax_inspect_data_clear(void)
 {

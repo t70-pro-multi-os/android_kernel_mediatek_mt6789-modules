@@ -80,11 +80,11 @@ int himax_dev_set(struct himax_ts_data *ts)
 
 	if (ts->input_dev == NULL) {
 		ret = -ENOMEM;
-		E("%s: Failed to allocate input device-input_dev\n", __func__);
+		E("%s: Failed to allocate input device\n", __func__);
 		return ret;
 	}
 
-	ts->input_dev->name = "himax-touchscreen";
+	ts->input_dev->name = "mtk-tpd";
 
 	if (!hx_s_ic_data->stylus_func)
 		goto skip_stylus_operation;
@@ -149,6 +149,7 @@ int himax_parse_dt(struct himax_ts_data *ts, struct himax_platform_data *pdata)
 	struct device_node *dt = hx_s_ts->client->dev.of_node;
 	u32 data = 0;
 	int ret = 0;
+	uint32_t swap_tmp = 0;
 #if defined(HX_CONFIG_DRM_PANEL)
 	ret = himax_ts_check_dt(dt);
 	if (ret == -EPROBE_DEFER)
@@ -178,7 +179,13 @@ int himax_parse_dt(struct himax_ts_data *ts, struct himax_platform_data *pdata)
 			pdata->abs_y_max = (coords[3] - 1);
 		else
 			pdata->abs_y_max = (coords[2] + 1);
-		I(" DT-%s:panel-coords = %d, %d, %d, %d\n", __func__,
+		if (ts->swap_xy) {
+			swap_tmp = pdata->abs_x_max;
+			pdata->abs_x_max = pdata->abs_y_max;
+			pdata->abs_y_max = swap_tmp;
+		}
+		I(" DT-%s: swap_xy=%d,panel-coords = %d, %d, %d, %d\n",
+				__func__, ts->swap_xy,
 				pdata->abs_x_min,
 				pdata->abs_x_max,
 				pdata->abs_y_min,
@@ -205,7 +212,12 @@ int himax_parse_dt(struct himax_ts_data *ts, struct himax_platform_data *pdata)
 
 	pdata->screenWidth  = coords[1];
 	pdata->screenHeight = coords[3];
-	I(" DT-%s:display-coords = (%d, %d)\n", __func__,
+	if (ts->swap_xy) {
+		pdata->screenWidth  = coords[3];
+		pdata->screenHeight = coords[1];
+	}
+	I(" DT-%s:swap_xy=%d,display-coords = (%d, %d)\n", __func__,
+			ts->swap_xy,
 			pdata->screenWidth,
 			pdata->screenHeight);
 	pdata->gpio_irq = of_get_named_gpio(dt, "himax,irq-gpio", 0);
@@ -305,6 +317,13 @@ void himax_parse_dt_ic_info(struct himax_ts_data *ts,
 		ts->proj_name = "himax";
 		is_def_proj = false;
 	}
+
+	if (is_def_proj)
+		I("%s:Setuped project id, name=%s\n",
+			__func__, ts->proj_name);
+	else
+		I("%s: No setup project id, default name=%s\n",
+			__func__, ts->proj_name);
 
 	hx_gen_ic_info(
 		buff, ts->proj_name, str_rx_num);
@@ -431,6 +450,11 @@ int himax_bus_read(uint8_t cmd, uint8_t *buf, uint32_t len)
 	mutex_lock(&hx_s_ts->rw_lock);
 
 	for (retry = 0; retry < HIMAX_BUS_RETRY_TIMES; retry++) {
+		if (hx_s_ts->suspended == true && hx_s_ts->SMWP_enable == 0) {
+			I("%s: mode is fault, stop read.\n", __func__);
+			retry = HIMAX_BUS_RETRY_TIMES;
+			break;
+		}
 		if (i2c_transfer(client->adapter, msg, 2) == 2) {
 			memcpy(buf, gp_rw_buf, len);
 			break;
@@ -921,7 +945,7 @@ int himax_int_register_trigger(void)
 	if (hx_s_ic_data->int_is_edge) {
 		I("%s edge triiger falling\n ", __func__);
 		ret = request_threaded_irq(client->irq, NULL, himax_ts_thread,
-			IRQF_TRIGGER_LOW | IRQF_ONESHOT,
+			IRQF_TRIGGER_FALLING | IRQF_ONESHOT,
 			client->name, ts);
 	}
 
@@ -1046,7 +1070,7 @@ static struct notifier_block driver_a_notifier = {
 };
 #endif
 
-#if defined(HX_CONFIG_DRM_PANEL)
+#if defined(HX_CONFIG_DRM_PANEL) || defined(HX_CONFIG_DRM_MTK)
 static int himax_common_suspend(struct device *dev)
 {
 	struct himax_ts_data *ts = dev_get_drvdata(dev);
@@ -1081,6 +1105,31 @@ static int himax_common_resume(struct device *dev)
 #endif
 	}
 	himax_chip_common_resume(ts);
+	return 0;
+}
+#endif
+
+#if defined(HX_CONFIG_DRM_MTK)
+int himax_disp_notifier_callback(struct notifier_block *nb,
+		unsigned long value, void *v)
+{
+	struct himax_ts_data *ts =
+		container_of(nb, struct himax_ts_data, hx_notif);
+	int *data = (int *)v;
+
+	if (ts && v) {
+		if (value == MTK_DISP_EARLY_EVENT_BLANK) {
+			if (*data == MTK_DISP_BLANK_POWERDOWN)
+				himax_common_suspend(ts->dev);
+		} else if (value == MTK_DISP_EVENT_BLANK) {
+			if (*data == MTK_DISP_BLANK_UNBLANK)
+				himax_common_resume(ts->dev);
+		}
+	} else {
+		I("HIMAX touch IC can not suspend or resume");
+		return -ECANCELED;
+	}
+
 	return 0;
 }
 #endif
@@ -1235,6 +1284,14 @@ int himax_chip_common_probe(struct i2c_client *client,
 	queue_delayed_work(ts->hx_att_wq, &ts->hx_work_att,
 			msecs_to_jiffies(0));
 #endif
+#if defined(HX_CONFIG_DRM_MTK)
+	ts->hx_notif.notifier_call = himax_disp_notifier_callback;
+	ret = mtk_disp_notifier_register("HIMAX Touch", &ts->hx_notif);
+	if (ret) {
+		E("Failed to register disp notifier client:%d\n", ret);
+		goto err_get_intr_bit_failed;
+	}
+#endif
 
 	ts->probe_finish = true;
 
@@ -1245,7 +1302,7 @@ int himax_chip_common_probe(struct i2c_client *client,
 
 	return ret;
 
-#if defined(HX_CONFIG_DRM_PANEL)
+#if defined(HX_CONFIG_DRM_PANEL) || defined(HX_CONFIG_DRM_MTK)
 err_get_intr_bit_failed:
 #endif
 err_common_init_failed:
@@ -1268,6 +1325,10 @@ RET_REMOVE himax_chip_common_remove(struct i2c_client *client)
 		if (g_hx_active_panel)
 			panel_event_notifier_unregister(ts->notifier_cookie);
 #endif
+#endif
+#if defined(HX_CONFIG_DRM_MTK)
+		if (mtk_disp_notifier_unregister(&ts->hx_notif))
+			E("Error occurred while unregistering fb_notifier.\n");
 #endif
 		himax_chip_common_deinit();
 	}

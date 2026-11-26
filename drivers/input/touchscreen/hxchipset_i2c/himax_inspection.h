@@ -24,6 +24,7 @@
 #include <linux/time64.h>
 #include <linux/timekeeping.h>
 #endif
+#include <linux/vmalloc.h>
 /*#define HX_GAP_TEST*/
 /*#define HX_INSP_LP_TEST*/
 /*#define HX_ACT_IDLE_TEST*/
@@ -276,6 +277,12 @@ enum HX_INSP_TEST_ERR_ENUM {
 
 	/* Update fw errors */
 	HX_INSP_EUPDATE = 1 << 7,
+
+	/* Noise weighting test errors */
+	HX_INSP_EWEIGHT = 0xE006,
+
+	/* Palm (noise count) test errors */
+	HX_INSP_EPALM = 0xE106,
 
 };
 
