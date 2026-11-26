@@ -48,6 +48,10 @@ extern bool _hx83121a_init(void);
 extern bool _hx85200a_init(void);
 #endif
 
+#if defined(CONFIG_TOUCHSCREEN_HIMAX_IC_HX83132)
+extern bool _hx83132_init(void);
+#endif
+
 #if defined(CONFIG_TOUCHSCREEN_HIMAX_IC_HX83132A)
 extern bool _hx83132a_init(void);
 #endif

@@ -2868,6 +2868,13 @@ int hx_ic_register(void)
 
 	I("%s:Entering!\n", __func__);
 
+#if defined(CONFIG_TOUCHSCREEN_HIMAX_IC_HX83132)
+	if (_hx83132_init()) {
+		ret = NO_ERR;
+		goto END;
+	}
+#endif
+
 #if defined(CONFIG_TOUCHSCREEN_HIMAX_IC_HX83102E)
 	if (_hx83102e_init()) {
 		ret = NO_ERR;
