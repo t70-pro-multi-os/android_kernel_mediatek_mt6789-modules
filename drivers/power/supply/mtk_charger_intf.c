@@ -365,7 +365,7 @@ bool is_battery_exist(struct mtk_charger *info)
 		ret = prop.intval;
 	}
 
-	chr_debug("%s:%d\n", __func__,
+	chr_err("%s:%d\n", __func__,
 		ret);
 	return ret;
 }

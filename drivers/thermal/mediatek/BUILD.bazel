@@ -77,7 +77,8 @@ define_mgk_ddk_ko(
         "backlight_cooling.h",
     ],
     ko_deps = [
-        "//kernel_device_modules-{}/drivers/leds:leds-mtk".format(kernel_version)
+        "//kernel_device_modules-{}/drivers/leds:leds-mtk".format(kernel_version),
+        "//kernel_device_modules-{}/drivers/power/supply:mtk_charger_framework".format(kernel_version),
     ],
 )
 

@@ -16,6 +16,8 @@
 #include <linux/leds-mtk.h>
 #include "backlight_cooling.h"
 
+extern int g_fake_chg_complete;
+
 /*==================================================
  * cooler callback functions
  *==================================================
@@ -153,6 +155,7 @@ static int backlight_cooling_probe(struct platform_device *pdev)
 	}
 
 	platform_set_drvdata(pdev, bl_cdev);
+	g_fake_chg_complete = 1;
 
 	return 0;
 }

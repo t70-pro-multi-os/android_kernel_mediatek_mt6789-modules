@@ -788,10 +788,10 @@ static void check_dynamic_mivr(struct mtk_charger *info)
 
 	if (!is_fast_charge) {
 		vbat = get_battery_voltage(info);
-		if (vbat < info->data.min_charger_voltage_2 / 1000 - 200)
+		if (vbat < info->data.min_charger_voltage_2 / 1000 - 300)
 			charger_dev_set_mivr(info->chg1_dev,
 				info->data.min_charger_voltage_2);
-		else if (vbat < info->data.min_charger_voltage_1 / 1000 - 200)
+		else if (vbat < info->data.min_charger_voltage_1 / 1000 - 300)
 			charger_dev_set_mivr(info->chg1_dev,
 				info->data.min_charger_voltage_1);
 		else
@@ -1886,10 +1886,10 @@ void sc_select_charging_current(struct mtk_charger *info, struct charger_data *p
 		return;
 	}
 	info->sc.solution = info->sc.last_solution;
-	chr_debug("debug: %d, %d, %d\n", info->bootmode,
+	chr_err("debug: %d, %d, %d\n", info->bootmode,
 		info->sc.disable_in_this_plug, info->sc.solution);
 	if (info->sc.disable_in_this_plug == false) {
-		chr_debug("sck: %d %d %d %d %d\n",
+		chr_err("sck: %d %d %d %d %d\n",
 			info->sc.pre_ibat,
 			info->sc.sc_ibat,
 			pdata->charging_current_limit,
@@ -2386,7 +2386,7 @@ static void mtk_battery_notify_VCharger_check(struct mtk_charger *info)
 static void mtk_battery_notify_VBatTemp_check(struct mtk_charger *info)
 {
 #if defined(BATTERY_NOTIFY_CASE_0002_VBATTEMP)
-	if (info->battery_temp >= info->thermal.max_charge_temp) {
+	if (info->thermal.sm == BAT_TEMP_HIGH) {
 		info->notify_code |= CHG_BAT_OT_STATUS;
 		chr_err("[BATTERY] bat_temp(%d) out of range(too high)\n",
 			info->battery_temp);
@@ -2406,7 +2406,7 @@ static void mtk_battery_notify_VBatTemp_check(struct mtk_charger *info)
 		}
 	} else {
 #ifdef BAT_LOW_TEMP_PROTECT_ENABLE
-		if (info->battery_temp < info->thermal.min_charge_temp) {
+		if (info->thermal.sm == BAT_TEMP_LOW) {
 			info->notify_code |= CHG_BAT_LT_STATUS;
 			chr_err("bat_temp(%d) out of range(too low)\n",
 				info->battery_temp);
@@ -2577,6 +2577,7 @@ static void charger_check_status(struct mtk_charger *info)
 	struct battery_thermal_protection_data *thermal;
 	int uisoc = 0;
 
+	chr_err("%s: type=%d\n", __func__, get_charger_type(info));
 	if (get_charger_type(info) == POWER_SUPPLY_TYPE_UNKNOWN)
 		return;
 
@@ -2701,6 +2702,8 @@ stop_charging:
 		info->enable_vbat_mon, info->batpro_done, info->bc_enable);
 
 	charger_dev_is_enabled(info->chg1_dev, &chg_dev_chgen);
+	chr_err("%s: charging=%d can_charging=%d,chg_dev_chgen=%d\n", __func__,
+		charging, info->can_charging, chg_dev_chgen);
 
 	if (charging != info->can_charging) {
 		_mtk_enable_charging(info, charging);
@@ -2967,9 +2970,14 @@ static int mtk_charger_plug_out(struct mtk_charger *info)
 	struct chg_alg_notify notify;
 	int i;
 
-	chr_err("%s\n", __func__);
+	chr_err("%s,pst=%d,pfr=%d\n", __func__, info->ta_hardreset,
+		info->pd_connected_from_rst);
 	info->chr_type = POWER_SUPPLY_TYPE_UNKNOWN;
 	info->charger_thread_polling = false;
+	if (info->ta_hardreset)
+		info->ta_hardreset = false;
+	else
+		info->pd_connected_from_rst = false;
 	info->dpdmov_stat = false;
 	info->lst_dpdmov_stat = false;
 	info->power_path_en = true;
@@ -2996,6 +3004,7 @@ static int mtk_charger_plug_out(struct mtk_charger *info)
 	charger_dev_set_mivr(info->chg1_dev, info->data.min_charger_voltage);
 	charger_dev_plug_out(info->chg1_dev);
 	mtk_charger_force_disable_power_path(info, CHG1_SETTING, true);
+	info->is_charging = false;
 
 	if (info->enable_vbat_mon)
 		charger_dev_enable_6pin_battery_charging(info->chg1_dev, false);
@@ -3011,8 +3020,7 @@ static int mtk_charger_plug_in(struct mtk_charger *info,
 	struct chg_alg_notify notify;
 	int i, vbat;
 
-	chr_debug("%s\n",
-		__func__);
+	printk("%s: chg_type=%d\n", __func__, chr_type);
 
 	info->chr_type = chr_type;
 	info->usb_type = get_usb_type(info);
@@ -3052,6 +3060,7 @@ static bool mtk_is_charger_on(struct mtk_charger *info)
 	int chr_type;
 
 	chr_type = get_charger_type(info);
+	printk("%s: chr_type=%d,info->chr_type=%d\n", __func__, chr_type, info->chr_type);
 	if (chr_type == POWER_SUPPLY_TYPE_UNKNOWN) {
 		if (info->chr_type != POWER_SUPPLY_TYPE_UNKNOWN) {
 			mtk_charger_plug_out(info);
@@ -3100,21 +3109,33 @@ static void kpoc_power_off_check(struct mtk_charger *info)
 	unsigned int boot_mode = info->bootmode;
 	int vbus = 0;
 	int counter = 0;
+	int pd_type;
 	/* 8 = KERNEL_POWER_OFF_CHARGING_BOOT */
 	/* 9 = LOW_POWER_OFF_CHARGING_BOOT */
 	if (boot_mode == 8 || boot_mode == 9) {
 		vbus = get_vbus(info);
-		if (vbus >= 0 && vbus < 2500 && !mtk_is_charger_on(info) &&
-			!info->ta_hardreset) {
+		pd_type = adapter_dev_get_property(info->adapter_dev[PD], CAP_TYPE);
+		chr_err("%s,pd_reset=%d,pd_connected_from_rst=%d,pd_type=%d\n",
+			__func__, info->ta_hardreset, info->pd_connected_from_rst,
+			pd_type);
+		if (vbus >= 0 && vbus < 2650 && !mtk_is_charger_on(info) &&
+			!info->ta_hardreset && !info->pd_connected_from_rst &&
+			pd_type != MTK_PD) {
 			chr_err("Unplug Charger/USB in KPOC mode, vbus=%d, shutdown prepare\n", vbus);
 			charger_send_kpoc_uevent(info);
-			while (1) { // Wait 200 sec for userspace shutdown before kernel power off
-				if (counter >= 200) {
+			while (1) {
+				if (counter >= 20000) {
 					chr_err("%s, wait too long kernel power off\n", __func__);
 					kernel_power_off();
 					break;
 				}
-				msleep(1000);
+				if (!info->is_suspend) {
+					chr_err("%s, not in suspend, shutdown\n", __func__);
+					kernel_power_off();
+				} else {
+					chr_err("%s, suspend! cannot shutdown\n", __func__);
+					msleep(20);
+				}
 				counter++;
 			}
 		}
@@ -3150,6 +3171,8 @@ static void charger_status_check(struct mtk_charger *info)
 				charging = false;
 		}
 	}
+	printk("%s,charging=%d,is_charging=%d\n", __func__, charging,
+		info->is_charging);
 	if (charging != info->is_charging)
 		power_supply_changed(info->psy1);
 	info->is_charging = charging;
@@ -3275,6 +3298,8 @@ static int charger_routine_thread(void *arg)
 				dump_charger_type(get_charger_type(info), get_usb_type(info)), info->select_adapter_idx,
 				info->ta_status[info->select_adapter_idx], get_ibat(info), chg_cv, info->cmd_pp);
 
+		chr_debug("disable charging 000 %d %d %d\n",
+			is_disable_charger(info), is_charger_on, info->can_charging);
 		if (is_disable_charger(info) == false &&
 			is_charger_on == true &&
 			info->can_charging == true) {
@@ -3282,6 +3307,7 @@ static int charger_routine_thread(void *arg)
 				info->algo.do_algorithm(info);
 			charger_status_check(info);
 		} else {
+			info->is_charging = false;
 			chr_debug("disable charging %d %d %d\n",
 			    is_disable_charger(info), is_charger_on, info->can_charging);
 		}
@@ -3718,6 +3744,7 @@ static int mtk_charger_enable_power_path(struct mtk_charger *info,
 
 	mutex_lock(&info->pp_lock[idx]);
 	info->enable_pp[idx] = en;
+	chr_err("%s: force_disable_pp[%d]=%d\n", __func__, idx, info->force_disable_pp[idx]);
 
 	if (info->force_disable_pp[idx])
 		goto out;
@@ -3765,6 +3792,8 @@ static int mtk_charger_force_disable_power_path(struct mtk_charger *info,
 	}
 
 	mutex_lock(&info->pp_lock[idx]);
+	printk("%s disable=%d,info->force_disable_pp[%d]=%d\n", __func__, disable, idx,
+		info->force_disable_pp[idx]);
 
 	if (disable == info->force_disable_pp[idx])
 		goto out;
@@ -3834,6 +3863,8 @@ static int psy_charger_set_property(struct power_supply *psy,
 		}
 		break;
 	case POWER_SUPPLY_PROP_CHARGE_CONTROL_LIMIT:
+		chr_err("%s: POWER_SUPPLY_PROP_CHARGE_CONTROL_LIMIT %d,idx=%d\n",
+			__func__, val->intval, idx);
 		if (val->intval > 0)
 			mtk_charger_enable_power_path(info, idx, false);
 		else
@@ -3916,11 +3947,12 @@ int notify_adapter_event(struct notifier_block *notifier,
 	int index = 0;
 	int i = 0;
 	struct info_notifier_block *ta_nb;
+	struct mtk_pd_adapter_info *pd_info;
 
 	ta_nb = container_of(notifier, struct info_notifier_block, nb);
 	pinfo = ta_nb->info;
-	pinfo->ta_hardreset = false;
 	index = ta_nb - pinfo->ta_nb;
+	pd_info = adapter_dev_get_drvdata(pinfo->adapter_dev[index]);
 	chr_err("%s %lu, %d\n", __func__, evt, index);
 	boot_mode = pinfo->bootmode;
 
@@ -3928,6 +3960,7 @@ int notify_adapter_event(struct notifier_block *notifier,
 	case TA_DETACH:
 		mutex_lock(&pinfo->ta_lock);
 		chr_err("TA Notify Detach\n");
+		pinfo->ta_hardreset = false;
 		pinfo->ta_status[index] = TA_DETACH;
 		mutex_unlock(&pinfo->ta_lock);
 		mtk_chg_alg_notify_call(pinfo, EVT_DETACH, 0);
@@ -3938,6 +3971,7 @@ int notify_adapter_event(struct notifier_block *notifier,
 	case TA_ATTACH:
 		mutex_lock(&pinfo->ta_lock);
 		chr_err("TA Notify Attach\n");
+		pinfo->ta_hardreset = false;
 		pinfo->ta_status[index] = TA_ATTACH;
 		mutex_unlock(&pinfo->ta_lock);
 		_wake_up_charger(pinfo);
@@ -3947,6 +3981,7 @@ int notify_adapter_event(struct notifier_block *notifier,
 	case TA_DETECT_FAIL:
 		mutex_lock(&pinfo->ta_lock);
 		chr_err("TA Notify Detect Fail\n");
+		pinfo->ta_hardreset = false;
 		pinfo->ta_status[index] = TA_DETECT_FAIL;
 		mutex_unlock(&pinfo->ta_lock);
 		_wake_up_charger(pinfo);
@@ -3956,7 +3991,12 @@ int notify_adapter_event(struct notifier_block *notifier,
 	case TA_HARD_RESET:
 		mutex_lock(&pinfo->ta_lock);
 		chr_err("TA Notify Hard Reset\n");
-		pinfo->ta_status[index] = TA_HARD_RESET;
+		if (boot_mode == 8 || boot_mode == 9) {
+			/* KPOC: keep the PD contract as it was before the hard reset */
+			pinfo->ta_status[index] = TA_ATTACH;
+			pd_info->pd_type[index] = 4;
+		} else
+			pinfo->ta_status[index] = TA_HARD_RESET;
 		pinfo->ta_hardreset = true;
 		mutex_unlock(&pinfo->ta_lock);
 		_wake_up_charger(pinfo);
@@ -3966,6 +4006,7 @@ int notify_adapter_event(struct notifier_block *notifier,
 	case TA_SOFT_RESET:
 		mutex_lock(&pinfo->ta_lock);
 		chr_err("TA Notify Soft Reset\n");
+		pinfo->ta_hardreset = false;
 		pinfo->ta_status[index] = TA_SOFT_RESET;
 		mutex_unlock(&pinfo->ta_lock);
 		_wake_up_charger(pinfo);
@@ -4005,9 +4046,18 @@ int notify_adapter_event(struct notifier_block *notifier,
 			_wake_up_charger(pinfo);
 		}
 		break;
+	case MTK_SINK_VBUS_TYPE:
+		chr_err("pd reconnect from hard rst = %d,ta_hardreset=%d\n",
+			*(int *)val, pinfo->ta_hardreset);
+		if (pinfo->ta_hardreset && (*(int *)val == 2 ||
+		    *(int *)val == 4 || *(int *)val > 0x80))
+			pinfo->pd_connected_from_rst = true;
+		else if (*(int *)val == 0)
+			pinfo->pd_connected_from_rst = false;
+		break;
 	}
-	chr_debug("%s: evt: pd:%d, ufcs:%d\n", __func__,
-	pinfo->ta_status[PD], pinfo->ta_status[UFCS]);
+	chr_debug("%s: evt: pd:%d, ufcs:%d,ta_hardreset=%d\n", __func__,
+	pinfo->ta_status[PD], pinfo->ta_status[UFCS], pinfo->ta_hardreset);
 
 	if (report_psy)
 		power_supply_changed(pinfo->psy1);
@@ -4091,6 +4141,7 @@ static int mtk_charger_probe(struct platform_device *pdev)
 		info->force_disable_pp[i] = false;
 		info->enable_pp[i] = true;
 	}
+	info->pd_connected_from_rst = false;
 	name = devm_kasprintf(&pdev->dev, GFP_KERNEL, "%s",
 		"charger suspend wakelock");
 	info->charger_wakelock =

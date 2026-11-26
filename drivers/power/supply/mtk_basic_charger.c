@@ -59,6 +59,9 @@
 
 #include "mtk_charger.h"
 
+int g_fake_chg_complete;
+EXPORT_SYMBOL(g_fake_chg_complete);
+
 static int _uA_to_mA(int uA)
 {
 	if (uA == -1)
@@ -107,11 +110,11 @@ out:
 static bool is_typec_adapter(struct mtk_charger *info)
 {
 	int rp;
-	int cap_type;
 
 	rp = adapter_dev_get_property(info->adapter_dev[PD], TYPEC_RP_LEVEL);
-	cap_type = adapter_dev_get_property(info->adapter_dev[PD], CAP_TYPE);
-	if (cap_type == TA_DETECT_FAIL &&
+	printk("%s: rp=%d,ta_status=%d\n", __func__, rp,
+		info->ta_status[info->select_adapter_idx]);
+	if (info->ta_status[info->select_adapter_idx] == TA_DETECT_FAIL &&
 			rp != 500 &&
 			info->chr_type != POWER_SUPPLY_TYPE_USB &&
 			info->chr_type != POWER_SUPPLY_TYPE_USB_CDP)
@@ -123,6 +126,7 @@ static bool is_typec_adapter(struct mtk_charger *info)
 static bool support_fast_charging(struct mtk_charger *info)
 {
 	struct chg_alg_device *alg;
+	struct mtk_pd_adapter_info *pd_info;
 	int i = 0, state = 0;
 	bool ret = false;
 
@@ -135,11 +139,19 @@ static bool support_fast_charging(struct mtk_charger *info)
 		    ((alg->alg_id & info->fast_charging_indicator) == 0))
 			continue;
 
+		pd_info = adapter_dev_get_drvdata(info->adapter_dev[PD]);
+		if (get_vbus(info) > 6500 && (!g_fake_chg_complete ||
+		    info->bootmode == 8 || info->bootmode == 9)) {
+			info->ta_status[PD] = TA_ATTACH;
+			pd_info->pd_type[0] = 4;
+		}
+
 		chg_alg_set_current_limit(alg, &info->setting);
 		state = chg_alg_is_algo_ready(alg);
-		chr_debug("%s %s ret:%s, prtocol_state:%d\n",
+		chr_debug("%s %s ret:%s, prtocol_state:%d,g_chg_c=%d\n",
 			__func__, dev_name(&alg->dev),
-			chg_alg_state_to_str(state), info->protocol_state);
+			chg_alg_state_to_str(state), info->protocol_state,
+			g_fake_chg_complete);
 
 		if (state == ALG_READY || state == ALG_RUNNING) {
 			ret = true;
@@ -224,9 +236,9 @@ static bool select_charging_current_limit(struct mtk_charger *info,
 	    info->usb_type == POWER_SUPPLY_USB_TYPE_DCP) {
 		/* NONSTANDARD_CHARGER */
 		pdata->input_current_limit =
-			info->data.usb_charger_current;
+			info->data.ac_charger_input_current;
 		pdata->charging_current_limit =
-			info->data.usb_charger_current;
+			info->data.ac_charger_current;
 		is_basic = true;
 	} else {
 		/*chr_type && usb_type cannot match above, set 500mA*/
@@ -254,7 +266,7 @@ static bool select_charging_current_limit(struct mtk_charger *info,
 		if (is_typec_adapter(info)) {
 			if (adapter_dev_get_property(info->adapter_dev[PD]
 			, TYPEC_RP_LEVEL)
-				== 3000) {
+				== 3000 && get_vbus(info) < 6500) {
 				pdata->input_current_limit = 3000000;
 				pdata->charging_current_limit = 3000000;
 			} else if (adapter_dev_get_property(info->adapter_dev[PD],
@@ -476,9 +488,12 @@ static int do_algorithm(struct mtk_charger *info)
 		}
 	if (info->is_chg_done != chg_done) {
 		if (chg_done) {
-			charger_dev_do_event(info->chg1_dev, EVENT_FULL, 0);
-			info->polling_interval = CHARGING_FULL_INTERVAL;
+			if (get_uisoc(info) >= 100) {
+				charger_dev_do_event(info->chg1_dev, EVENT_FULL, 0);
+				info->polling_interval = CHARGING_FULL_INTERVAL;
 				chr_err("%s main side battery full\n", __func__);
+			} else
+				chg_done = false;
 			} else {
 				charger_dev_do_event(info->chg1_dev, EVENT_RECHARGE, 0);
 				info->polling_interval = CHARGING_INTERVAL;
@@ -674,7 +689,10 @@ static int do_algorithm(struct mtk_charger *info)
 			if (ret < 0)
 				chr_err("%s: failed to set cs1 cc to: %d mA.\n", __func__, info->cs_cc_now);
 		}
-		chr_debug("%s:old_cv=%d,cv=%d, vbat_mon_en=%d\n",
+		chr_err("%s:charging_current_limit=%d,input_current_limit=%d\n",
+			__func__, pdata->charging_current_limit,
+			pdata->input_current_limit);
+		chr_err("%s:old_cv=%d,cv=%d, vbat_mon_en=%d\n",
 			__func__,
 			info->old_cv,
 			info->setting.cv,
@@ -696,6 +714,9 @@ static int do_algorithm(struct mtk_charger *info)
 					info->chg1_dev, true);
 			}
 		}
+		printk("%s:is_basic=%d,input_current_limit=%d,charging_current_limit=%d\n",
+			__func__, is_basic, pdata->input_current_limit,
+			pdata->charging_current_limit);
 	}
 
 	if (pdata->input_current_limit == 0 ||

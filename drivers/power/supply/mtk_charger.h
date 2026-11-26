@@ -75,6 +75,7 @@ struct charger_data;
 /* battery warning */
 #define BATTERY_NOTIFY_CASE_0001_VCHARGER
 #define BATTERY_NOTIFY_CASE_0002_VBATTEMP
+#define BAT_LOW_TEMP_PROTECT_ENABLE
 
 /* charging abnormal status */
 #define CHG_VBUS_OV_STATUS	(1 << 0)
@@ -87,10 +88,10 @@ struct charger_data;
 #define CHG_DPDM_OV_STATUS	(1 << 7)
 
 /* Battery Temperature Protection */
-#define MIN_CHARGE_TEMP  0
-#define MIN_CHARGE_TEMP_PLUS_X_DEGREE	6
-#define MAX_CHARGE_TEMP  50
-#define MAX_CHARGE_TEMP_MINUS_X_DEGREE	47
+#define MIN_CHARGE_TEMP  -9
+#define MIN_CHARGE_TEMP_PLUS_X_DEGREE	-7
+#define MAX_CHARGE_TEMP  60
+#define MAX_CHARGE_TEMP_MINUS_X_DEGREE	58
 
 #define MAX_ALG_NO 10
 
@@ -195,6 +196,21 @@ struct info_notifier_block {
 	struct notifier_block nb;
 	struct mtk_charger *info;
 };
+
+/* mtk_pd_adapter.c's driver data (adapter_dev_get_drvdata() of the PD adapter) */
+struct mtk_pd_adapter_info {
+	struct device *dev;
+	int active_idx;
+	struct mutex idx_lock;
+	u32 nr_port;
+	struct tcpc_device **tcpc;
+	int *pd_type;
+	void *pd_nb;
+	bool force_cv;
+	struct adapter_device *adapter;
+};
+
+extern int g_fake_chg_complete;
 
 struct sw_jeita_data {
 	int sm;
@@ -374,6 +390,7 @@ struct mtk_charger {
 	struct mutex pd_lock;
 	struct mutex ufcs_lock;
 	struct mutex ta_lock;
+	bool pd_connected_from_rst;
 
 	u32 bootmode;
 	u32 boottype;
