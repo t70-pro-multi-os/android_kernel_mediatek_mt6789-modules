@@ -1707,6 +1707,7 @@ mgk_64_kleaf_platform_modules = {
     "//kernel_device_modules-{}/sound/soc/codecs:snd-soc-mt6366".format(kernel_version): "mt6789",
     "//kernel_device_modules-{}/sound/soc/codecs:snd-soc-mt6369".format(kernel_version): "mt6855 mt6858 mt6878",
     "//kernel_device_modules-{}/drivers/input/touchscreen/hxchipset:hxchipset".format(kernel_version): "mt6789",
+    "//kernel_device_modules-{}/drivers/input/touchscreen/hxchipset_i2c:hxchipset_i2c".format(kernel_version): "mt6789",
 
     "//kernel_device_modules-{}/drivers/regulator:fan53870-ldo".format(kernel_version): "mt6789",
     "//kernel_device_modules-{}/drivers/regulator:wl2868c-regulator".format(kernel_version): "mt6789",
