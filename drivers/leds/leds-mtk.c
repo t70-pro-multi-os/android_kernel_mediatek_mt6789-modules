@@ -371,13 +371,15 @@ static int mtk_set_hw_brightness(struct mt_led_data *led_dat, int brightness,
 		brightness = min(brightness, led_dat->conf.limit_hw_brightness);
 		brightness = max(brightness, led_dat->conf.min_hw_brightness);
 	}
+	if (brightness > 0)
+		brightness = led_dat->conf.max_hw_brightness / 15 +
+			(brightness * 79 + 50) / 100;
+	printk("set hw brightness 11: %d -> %d", led_dat->hw_brightness, brightness);
 
 	if (params_flag == (1 << SET_BACKLIGHT_LEVEL) &&
 		(led_dat->conf.led_type == LED_TYPE_ATOMIC ||
 		brightness == led_dat->hw_brightness))
 		return ret;
-	pr_debug("set hw brightness(%s): %d -> %d",
-		led_dat->conf.cdev.name, led_dat->hw_brightness, brightness);
 
 	if (led_dat->conf.connector_id <= 0)
 		led_dat->mtk_conn_id_get(led_dat, led_dat->desp.index);
@@ -420,6 +422,7 @@ int mtk_leds_brightness_set(int connector_id, int level,
 	if (!led_dat->conf.aal_enable) {
 		//pr_debug("aal not enable, set %s %d return", name, level);
 	} else {
+		printk("%s,level=%d\n", __func__, level);
 		mtk_set_hw_brightness(led_dat, level, params, params_flag);
 		led_dat->last_hw_brightness = level;
 	}

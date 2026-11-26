@@ -1087,6 +1087,15 @@ static int bm_update_psy_property(struct mtk_battery *gm, enum bm_psy_prop prop)
 	return ret_val;
 }
 
+/*
+ * T70 Pro: Teclast's file is 6 more lines longer above
+ * mtk_bm_netlink_handler() (stock alloc tags at lines 1764..1774) than
+ * what is recovered here; those lines left no code in the module.
+ */
+
+extern int setMaxBrightness(int connector_id, int percent, bool enable);
+static bool g_low_bat_brightness_mode;
+
 static int bs_psy_get_property(struct power_supply *psy,
 	enum power_supply_property psp,
 	union power_supply_propval *val)
@@ -1111,6 +1120,7 @@ static int bs_psy_get_property(struct power_supply *psy,
 	switch (psp) {
 	case POWER_SUPPLY_PROP_STATUS:
 		val->intval = bs_data->bat_status;
+		printk("%s,STATUS=%d\n", __func__, bs_data->bat_status);
 		break;
 	case POWER_SUPPLY_PROP_HEALTH:
 		val->intval = bs_data->bat_health;
@@ -1150,6 +1160,20 @@ static int bs_psy_get_property(struct power_supply *psy,
 			val->intval = bm->gm1->fixed_uisoc;
 		else
 			val->intval = bs_data->bat_capacity;
+
+		/* limit the backlight to 70% while discharging below 20% */
+		if (bs_data->bat_capacity >= 0) {
+			if (bs_data->bat_capacity < 20 &&
+			    (bs_data->bat_status == POWER_SUPPLY_STATUS_DISCHARGING ||
+			     bs_data->bat_status == POWER_SUPPLY_STATUS_NOT_CHARGING)) {
+				if (!g_low_bat_brightness_mode)
+					g_low_bat_brightness_mode =
+						setMaxBrightness(-1, 70, true) == 0;
+			} else if (g_low_bat_brightness_mode == true) {
+				g_low_bat_brightness_mode =
+					setMaxBrightness(-1, 70, false) != 0;
+			}
+		}
 		break;
 	case POWER_SUPPLY_PROP_CURRENT_NOW:
 
@@ -1392,9 +1416,6 @@ static void mtk_battery_external_power_changed(struct power_supply *psy)
 			bs_data->bat_status = POWER_SUPPLY_STATUS_DISCHARGING;
 		} else {
 			if (status.intval == POWER_SUPPLY_STATUS_NOT_CHARGING) {
-				bs_data->bat_status =
-					POWER_SUPPLY_STATUS_NOT_CHARGING;
-
 				dv2_chg_psy = power_supply_get_by_name("mtk-mst-div-chg");
 				if (!IS_ERR_OR_NULL(dv2_chg_psy)) {
 					ret = power_supply_get_property(dv2_chg_psy,
@@ -1404,15 +1425,27 @@ static void mtk_battery_external_power_changed(struct power_supply *psy)
 							POWER_SUPPLY_STATUS_CHARGING;
 						status.intval =
 							POWER_SUPPLY_STATUS_CHARGING;
-					}
+					} else
+						bs_data->bat_status =
+							POWER_SUPPLY_STATUS_NOT_CHARGING;
 					power_supply_put(dv2_chg_psy);
-				}
+				} else
+					bs_data->bat_status =
+						POWER_SUPPLY_STATUS_NOT_CHARGING;
+			} else if (status.intval == POWER_SUPPLY_STATUS_FULL) {
+				if (bm->gm1->ui_soc == 100)
+					bs_data->bat_status = POWER_SUPPLY_STATUS_FULL;
+				else
+					bs_data->bat_status =
+						POWER_SUPPLY_STATUS_CHARGING;
 			} else {
 				bs_data->bat_status =
 					POWER_SUPPLY_STATUS_CHARGING;
 			}
 			bm_send_cmd(bm, MANAGER_SW_BAT_CYCLE_ACCU, 0);
 		}
+		printk("%s:online=%d,status=%d,bat_status=%d\n", __func__,
+			online.intval, status.intval, bs_data->bat_status);
 
 		if (status.intval == POWER_SUPPLY_STATUS_FULL
 			&& bm->b_EOC != true) {

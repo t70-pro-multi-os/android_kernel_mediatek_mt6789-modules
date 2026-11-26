@@ -1629,8 +1629,8 @@ extern void mtk_irq_thread_init(struct mtk_battery *gm);
 #define VBAT2_DET_VOLTAGE1	34000
 #define VBAT2_DET_VOLTAGE2	30500
 #define VBAT2_DET_VOLTAGE3	35000
-#define VSYS_DET_VOLTAGE1	3100
-#define VSYS_DET_VOLTAGE2	3000
+#define VSYS_DET_VOLTAGE1	3150
+#define VSYS_DET_VOLTAGE2	3100
 
 /* dynamic sd*/
 #define DYNAMIC_SHUTDOWN_MAX 200		/* mv */
