@@ -127,10 +127,6 @@ PANELS = [
         "ktz8866",
         "//kernel_device_modules-{}/drivers/gpu/drm/mediatek/mediatek_v2:mtk_panel_ext".format(kernel_version),
         "//kernel_device_modules-{}/drivers/misc/mediatek/gate_ic:rt4831a_drv".format(kernel_version),
-        "//kernel_device_modules-{}/drivers/device_info:device_info".format(kernel_version),
-    ],
-    copts = [
-        "-I$(DEVICE_MODULES_PATH)/drivers/device_info",
     ],
 ) for p in PANELS]
 

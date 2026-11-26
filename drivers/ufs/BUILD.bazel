@@ -53,7 +53,6 @@ define_mgk_ddk_ko(
 		"//kernel_device_modules-{}/drivers/misc/mediatek/power_throttling:mtk_low_battery_throttling".format(kernel_version),
 		"//kernel_device_modules-{}/drivers/misc/mediatek/sda:irq-dbg".format(kernel_version),
 		"//kernel_device_modules-{}/drivers/ufs:ufs-mediatek-dbg".format(kernel_version),
-        	"//kernel_device_modules-{}/drivers/device_info:device_info".format(kernel_version),
 	],
 
 	includes = [
@@ -125,7 +124,6 @@ define_mgk_ddk_ko(
 		"-I$(srctree)/drivers/ufs/host/",
 		"-I$(srctree)/drivers/devfreq/",
 		"-I$(srctree)/kernel/",
-        	"-I$(DEVICE_MODULES_PATH)/drivers/device_info",
 	],
 )
 
@@ -148,7 +146,6 @@ define_mgk_ddk_ko(
 		"//kernel_device_modules-{}/drivers/misc/mediatek/power_throttling:mtk_battery_oc_throttling".format(kernel_version),
 		"//kernel_device_modules-{}/drivers/misc/mediatek/power_throttling:mtk_low_battery_throttling".format(kernel_version),
 		"//kernel_device_modules-{}/drivers/ufs:ufs-mediatek-dbg".format(kernel_version),
-        	"//kernel_device_modules-{}/drivers/device_info:device_info".format(kernel_version),
 	],
 
 	includes = [
@@ -221,7 +218,6 @@ define_mgk_ddk_ko(
 		"-I$(srctree)/drivers/ufs/host/",
 		"-I$(srctree)/drivers/devfreq/",
 		"-I$(srctree)/kernel/",
-        	"-I$(DEVICE_MODULES_PATH)/drivers/device_info",
 	],
 )
 

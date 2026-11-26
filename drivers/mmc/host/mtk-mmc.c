@@ -53,15 +53,6 @@
 #include "mtk-mmc-swcqhci.h"
 #endif
 
-#if IS_ENABLED(CONFIG_T_PRODUCT_INFO)
-#include <linux/of.h>
-#include <linux/gpio.h>
-
-#include "dev_info.h"
-
-int cd_gpio = -1;
-#endif
-
 #define PAD_DS_TUNE_DLY_SEL       (0x1 << 0)	/* RW */
 /* EMMC50_PAD_DS_TUNE mask */
 #define PAD_DS_DLY_SEL		(0x1 << 16)	/* RW */
@@ -3540,16 +3531,6 @@ static int msdc_get_cd(struct mmc_host *mmc)
 
 	if (host->block_bad_card)
 		host->card_inserted = 0;
-#if IS_ENABLED(CONFIG_T_PRODUCT_INFO)
-	if(cd_gpio >= 0){
-		val = gpio_get_value(cd_gpio);
-		if(val == 0)
-			FULL_PRODUCT_DEVICE_INFO(ID_CATTO, "0");
-		else if(val == 1)
-			FULL_PRODUCT_DEVICE_INFO(ID_CATTO, "1");
-	}
-#endif
-
 end:
 	if (host->block_bad_card != 0 ||
 		mmc->trigger_card_event != false) {
@@ -4599,14 +4580,6 @@ static int msdc_drv_probe(struct platform_device *pdev)
 	int ret;
 	int msdc_gpio = 1;
 	int host_index = -1;
-#if IS_ENABLED(CONFIG_T_PRODUCT_INFO)
-	struct device_node *np;
-
-	np = of_find_node_by_path("/soc/mmc@11240000"); ///sys/firmware/devicetree/base/soc/mmc@11240000
-	if(np != NULL){
-		cd_gpio = of_get_named_gpio(np, "cd-gpios", 0);
-	}
-#endif
 
 	dev_info(&pdev->dev, "[%s %d]mtk-mmc start\n",__func__,__LINE__);
 

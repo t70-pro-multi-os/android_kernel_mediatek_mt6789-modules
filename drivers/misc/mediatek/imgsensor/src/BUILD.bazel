@@ -103,7 +103,6 @@ define_mgk_ddk_ko(
     ] + glob(v1_1_subdrvs_c),  # Build subdrivers
     ko_deps = [
         "//kernel_device_modules-{}/drivers/clk/mediatek:clk-common".format(kernel_version),
-        "//kernel_device_modules-{}/drivers/device_info:device_info".format(kernel_version),
     ],
     header_deps = [
         "//kernel_device_modules-{}/drivers/misc/mediatek/imgsensor:imgsensor_kd_header".format(kernel_version),
@@ -115,7 +114,6 @@ define_mgk_ddk_ko(
         "-I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include/mt-plat",
         "-I$(DEVICE_MODULES_PATH)/drivers/i2c/busses",
         "-I$(srctree)/drivers/thermal",
-        "-I$(DEVICE_MODULES_PATH)/drivers/device_info",
     ],
     includes = [
         ".",

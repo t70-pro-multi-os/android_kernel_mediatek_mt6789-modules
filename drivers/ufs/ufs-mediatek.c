@@ -1566,74 +1566,6 @@ static int ufs_mtk_cpu_offline_notify(unsigned int cpu, struct hlist_node *node)
 	return 0;
 }
 
-#if IS_ENABLED(CONFIG_T_PRODUCT_INFO)
-#include "dev_info.h"
-
- static int get_storage_info(char *buf, void *arg0)
-{
-    struct ufs_hba *hba = (struct ufs_hba *)arg0;
-    char romsize[20] = "";
-    char ramsize[20] = "";
-    struct sysinfo si;
-    u8 desc_buf[8] = {0};
-    u64 capacity = 0;
-    int length = 0;
-    char manufacturer_name[10] = "";
-
-    si_meminfo(&si);
-    if(si.totalram > 1572864 )				   // 6G = 1572864 	(256 *1024)*6
-		strcpy(ramsize , "8G");
-    else if(si.totalram > 1048576)			  // 4G = 786432 	(256 *1024)*4
-		strcpy(ramsize , "6G");
-    else if(si.totalram > 786432)			 // 3G = 786432 	(256 *1024)*3
-		strcpy(ramsize , "4G");
-    else if(si.totalram > 524288)			// 2G = 524288 	(256 *1024)*2
-		strcpy(ramsize , "3G");
-    else if(si.totalram > 262144)               // 1G = 262144		(256 *1024)     4K page size
-		strcpy(ramsize , "2G");
-    else if(si.totalram > 131072)               // 512M = 131072		(256 *1024/2)   4K page size
-		strcpy(ramsize , "1G");
-    else
-		strcpy(ramsize , "512M");
-
-    pm_runtime_get_sync(hba->dev);
-    ufshcd_read_desc_param(hba, QUERY_DESC_IDN_GEOMETRY, 0,
-                                    GEOMETRY_DESC_PARAM_DEV_CAP, desc_buf, 8);
-    pm_runtime_put_sync(hba->dev);
-
-    capacity = (desc_buf[4] << 24) | (desc_buf[5] << 16) |(desc_buf[6] << 8) |(desc_buf[7] << 0);
-
-    pr_notice("get_storage_info, capacity = %lld\n", capacity);
-
-    capacity = capacity / 1024;
-    capacity = capacity / 1024;
-    capacity = capacity * 512;
-    capacity = capacity / 1024;//GiB = capacity * 512/1024/1024/1024
-
-    if(capacity > 200)
-		strcpy(romsize , "256G");
-    else if(capacity > 110)
-		strcpy(romsize , "128G");
-    else if(capacity > 58)
-		strcpy(romsize , "64G");
-    else if(capacity > 28)
-		strcpy(romsize , "32G");
-    else if(capacity > 12)
-		strcpy(romsize , "16G");
-    else if(capacity > 6)
-		strcpy(romsize , "8G");
-    else
-		strcpy(romsize , "4G");
-
-    pr_notice("%s, totalram %ld %lld\n", hba->ufs_device_wlun->vendor, si.totalram, capacity);
-    /*To get manufacturer name from vendor string*/
-    length = strcspn(hba->ufs_device_wlun->vendor, " ");
-    strncpy(manufacturer_name, hba->ufs_device_wlun->vendor, length);
-
-    return sprintf(buf,"%s:%sB + %sB", manufacturer_name, romsize, ramsize);
-}
-#endif
-
 /**
  * ufs_mtk_init - find other essential mmio bases
  * @hba: host controller instance
@@ -1805,10 +1737,6 @@ static int ufs_mtk_init(struct ufs_hba *hba)
 					ufs_mtk_cpu_online_notify, ufs_mtk_cpu_offline_notify);
 	if (host->cpuhp_state < 0)
 		dev_err(hba->dev, "Setup cpu hotplug state failed, ret: %d\n", host->cpuhp_state);
-
-#if IS_ENABLED(CONFIG_T_PRODUCT_INFO)
-	FULL_PRODUCT_DEVICE_CB(ID_FLASH, get_storage_info, hba);
-#endif
 
 	goto out;
 

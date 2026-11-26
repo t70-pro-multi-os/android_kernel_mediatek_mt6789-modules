@@ -24,10 +24,6 @@
 
 #include "hf_manager.h"
 
-#if IS_ENABLED(CONFIG_T_PRODUCT_INFO)
-#include "dev_info.h"
-#endif
-
 struct coordinate {
 	int8_t sign[3];
 	uint8_t map[3];
@@ -1036,23 +1032,6 @@ static int hf_manager_device_info(struct hf_client *client,
 		goto err_out;
 	}
 	*info = *si;
-//Added by song.peng for device info start
-#if IS_ENABLED(CONFIG_T_PRODUCT_INFO)
-        if(info->sensor_type == SENSOR_TYPE_ACCELEROMETER){
-            FULL_PRODUCT_DEVICE_INFO(ID_GSENSOR, info->name);
-        }else if(info->sensor_type == SENSOR_TYPE_LIGHT){
-            FULL_PRODUCT_DEVICE_INFO(ID_LSENSOR, info->name);
-        }else if(info->sensor_type == SENSOR_TYPE_PRESSURE){
-            FULL_PRODUCT_DEVICE_INFO(ID_BAROSOR, info->name);
-        }else if(info->sensor_type == SENSOR_TYPE_GYROSCOPE){
-            FULL_PRODUCT_DEVICE_INFO(ID_GYRO, info->name);
-        }else if(info->sensor_type == SENSOR_TYPE_MAGNETIC_FIELD){
-            FULL_PRODUCT_DEVICE_INFO(ID_MSENSOR, info->name);
-        }else{
-            pr_notice("other sensors info need to add\n");
-        }
-#endif
-//Added by song.peng for device info end
 
 err_out:
 	mutex_unlock(&client->core->manager_lock);
