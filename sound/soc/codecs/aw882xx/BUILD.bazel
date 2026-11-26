@@ -1,0 +1,42 @@
+load("//build/bazel_mgk_rules:mgk_ddk_ko.bzl", "define_mgk_ddk_ko")
+
+package(
+    default_visibility = [
+        "//visibility:public",
+    ],
+)
+
+filegroup(
+    name = "ddk_kconfigs",
+    srcs = glob([
+        "**/Kconfig",
+    ]),
+)
+
+filegroup(
+    name = "srcs",
+    srcs = glob([
+          "**/Makefile",
+          "**/Kbuild",
+          "**/*.c",
+          "**/*.h",
+    ]),
+)
+
+# no ko_deps: the T70 Pro build has no MediaTek audio DSP path
+# (AW_MTK_PLATFORM_WITH_DSP is off in aw882xx_dsp.h)
+define_mgk_ddk_ko(
+    name = "snd-soc-aw882xx",
+    srcs = [
+        "aw882xx.c",
+        "aw882xx_bin_parse.c",
+        "aw882xx_calib.c",
+        "aw882xx_device.c",
+        "aw882xx_dsp.c",
+        "aw882xx_init.c",
+        "aw882xx_monitor.c",
+        "aw882xx_spin.c",
+    ],
+    hdrs = glob(["**/*.h"]),
+    includes = ["."],
+)

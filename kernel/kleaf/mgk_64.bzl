@@ -440,6 +440,7 @@ mgk_64_kleaf_device_modules_srcs = [
     "//kernel_device_modules-{}/sound/soc/codecs/richtek:srcs".format(kernel_version),
     "//kernel_device_modules-{}/sound/soc/codecs/tfa98xx:srcs".format(kernel_version),
     "//kernel_device_modules-{}/sound/soc/codecs/aw883xx:srcs".format(kernel_version),
+    "//kernel_device_modules-{}/sound/soc/codecs/aw882xx:srcs".format(kernel_version),
     "//kernel_device_modules-{}/sound/soc/codecs/aw87xxx:srcs".format(kernel_version),
     "//kernel_device_modules-{}/sound/soc/codecs/oca72xxx:srcs".format(kernel_version),
     "//kernel_device_modules-{}/drivers/misc/mediatek/mminfra:srcs".format(kernel_version),
@@ -678,6 +679,7 @@ mgk_64_kleaf_device_modules_kconfigs = [
     "//kernel_device_modules-{}/sound/soc/codecs/richtek:ddk_kconfigs".format(kernel_version),
     "//kernel_device_modules-{}/sound/soc/codecs/tfa98xx:ddk_kconfigs".format(kernel_version),
     "//kernel_device_modules-{}/sound/soc/codecs/aw883xx:ddk_kconfigs".format(kernel_version),
+    "//kernel_device_modules-{}/sound/soc/codecs/aw882xx:ddk_kconfigs".format(kernel_version),
     "//kernel_device_modules-{}/sound/soc/codecs/aw87xxx:ddk_kconfigs".format(kernel_version),
     "//kernel_device_modules-{}/sound/soc/codecs/oca72xxx:ddk_kconfigs".format(kernel_version),
     "//kernel_device_modules-{}/drivers/misc/mediatek/mminfra:ddk_kconfigs".format(kernel_version),
@@ -1709,6 +1711,7 @@ mgk_64_kleaf_platform_modules = {
     "//kernel_device_modules-{}/drivers/input/misc:hall_sensor_p".format(kernel_version): "mt6789",
     "//kernel_device_modules-{}/drivers/regulator:wl28681-regulator_core".format(kernel_version): "mt6789",
     "//kernel_device_modules-{}/drivers/misc/mediatek/flashlight:flashlights-cp2155".format(kernel_version): "mt6789",
+    "//kernel_device_modules-{}/sound/soc/codecs/aw882xx:snd-soc-aw882xx".format(kernel_version): "mt6789",
     "//kernel_device_modules-{}/drivers/misc/mediatek/mbraink/modules/v6991:mtk_mbraink_v6991".format(kernel_version): "mt6991",
     "//kernel_device_modules-{}/drivers/misc/mediatek/mbraink/modules/v6993:mtk_mbraink_v6993".format(kernel_version): "mt6993",
 
