@@ -26,6 +26,15 @@ struct mtk_extcon_info {
 	struct gpio_desc *vbus_gpiod;
 	int id_irq;
 	int vbus_irq;
+	/* T70 Pro: USB hub (pogo keyboard) power, reset and mux select */
+	struct gpio_desc *usb_5v_en_gpiod;
+	struct gpio_desc *hub_reset_gpiod;
+	struct gpio_desc *usb_msel_gpiod;
+	bool hub_state;
+	bool src_vbus_on;
+	bool typec_src_online;
+	u8 reserved[14];	/* unused by the stock module's code */
+	bool extcon_suspend;
 	struct delayed_work wq_detcable;
 	unsigned int vbus_limit_cur;
 	bool vbus_cur_inlimit;

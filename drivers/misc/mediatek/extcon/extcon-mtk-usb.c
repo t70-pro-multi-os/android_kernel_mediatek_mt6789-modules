@@ -3,6 +3,7 @@
  * Copyright (C) 2020 MediaTek Inc.
  */
 
+#include <linux/delay.h>
 #include <linux/extcon-provider.h>
 #include <linux/init.h>
 #include <linux/interrupt.h>
@@ -122,10 +123,13 @@ static bool usb_is_online(struct mtk_extcon_info *extcon)
 		return false;
 	}
 
-	dev_info(extcon->dev, "online=%d, type=%d\n", pval.intval, tval.intval);
+	dev_info(extcon->dev, "online=%d, type=%d,c_role=%d\n",
+		 pval.intval, tval.intval, extcon->c_role);
 
 	if (pval.intval && (tval.intval == POWER_SUPPLY_TYPE_USB ||
-			tval.intval == POWER_SUPPLY_TYPE_USB_CDP))
+			tval.intval == POWER_SUPPLY_TYPE_USB_CDP ||
+			(extcon->c_role == USB_ROLE_HOST &&
+			 tval.intval == POWER_SUPPLY_TYPE_USB_DCP)))
 		return true;
 	else
 		return false;
@@ -140,8 +144,11 @@ static void mtk_usb_extcon_psy_detector(struct work_struct *work)
 	/* Since we will set USB to none when type-c plug out */
 	#if IS_ENABLED(CONFIG_TCPC_CLASS)
 	if (extcon->tcpc_dev) {
-		if (usb_is_online(extcon) && extcon->c_role == USB_ROLE_NONE)
+		if (usb_is_online(extcon) && extcon->c_role == USB_ROLE_NONE) {
+			dev_info(extcon->dev, "usb online, c_role=%d\n",
+				 extcon->c_role);
 			mtk_usb_extcon_set_role(extcon, USB_ROLE_DEVICE);
+		}
 	} else {
 	#endif
 		if (usb_is_online(extcon))
@@ -379,11 +386,43 @@ static int mtk_usb_extcon_vbus_init(struct mtk_extcon_info *extcon)
 	}
 
 	ret = device_create_file(dev, &dev_attr_vbus_switch);
+	extcon->hub_state = false;
+	extcon->typec_src_online = false;
+	extcon->vbus_on = false;
 	if (ret)
 		dev_info(dev, "failed to create vbus switch node\n");
 
 fail:
 	return ret;
+}
+
+static void mtk_usb_extcon_set_hub(struct mtk_extcon_info *extcon, bool on)
+{
+	dev_info(extcon->dev, "%s: %s,hub_state=%d\n", __func__,
+		 on ? "on" : "off", extcon->hub_state);
+
+	if (extcon->hub_state == on)
+		return;
+
+	if (on) {
+		if (!IS_ERR_OR_NULL(extcon->usb_msel_gpiod))
+			gpiod_direction_output(extcon->usb_msel_gpiod, 1);
+		mdelay(1);
+		if (!IS_ERR_OR_NULL(extcon->usb_5v_en_gpiod))
+			gpiod_direction_output(extcon->usb_5v_en_gpiod, 1);
+		mdelay(1);
+		if (!IS_ERR_OR_NULL(extcon->hub_reset_gpiod))
+			gpiod_direction_output(extcon->hub_reset_gpiod, 1);
+	} else {
+		if (!IS_ERR_OR_NULL(extcon->hub_reset_gpiod))
+			gpiod_direction_output(extcon->hub_reset_gpiod, 0);
+		if (!IS_ERR_OR_NULL(extcon->usb_5v_en_gpiod))
+			gpiod_direction_output(extcon->usb_5v_en_gpiod, 0);
+		if (!IS_ERR_OR_NULL(extcon->usb_msel_gpiod))
+			gpiod_direction_output(extcon->usb_msel_gpiod, 0);
+	}
+
+	extcon->hub_state = on;
 }
 
 #if IS_ENABLED(CONFIG_TCPC_CLASS)
@@ -401,6 +440,7 @@ static int mtk_extcon_tcpc_notifier(struct notifier_block *nb,
 		dev_info(dev, "source vbus = %dmv\n",
 				 noti->vbus_state.mv);
 		vbus_on = (noti->vbus_state.mv) ? true : false;
+		extcon->src_vbus_on = vbus_on;
 		mtk_usb_extcon_set_vbus(extcon, vbus_on);
 		break;
 	case TCP_NOTIFY_TYPEC_STATE:
@@ -409,8 +449,11 @@ static int mtk_extcon_tcpc_notifier(struct notifier_block *nb,
 				noti->typec_state.new_state);
 		if (noti->typec_state.old_state == TYPEC_UNATTACHED &&
 			noti->typec_state.new_state == TYPEC_ATTACHED_SRC) {
-			dev_info(dev, "Type-C SRC plug in\n");
+			dev_info(dev, "Type-C SRC plug in,vbus_on=%d\n",
+				 extcon->vbus_on);
 			mtk_usb_extcon_set_role(extcon, USB_ROLE_HOST);
+			if (extcon->src_vbus_on)
+				extcon->typec_src_online = true;
 		} else if (!(extcon->bypss_typec_sink) &&
 			noti->typec_state.old_state == TYPEC_UNATTACHED &&
 			(noti->typec_state.new_state == TYPEC_ATTACHED_SNK ||
@@ -425,8 +468,12 @@ static int mtk_extcon_tcpc_notifier(struct notifier_block *nb,
 			noti->typec_state.old_state == TYPEC_ATTACHED_CUSTOM_SRC ||
 			noti->typec_state.old_state == TYPEC_ATTACHED_DBGACC_SNK) &&
 			noti->typec_state.new_state == TYPEC_UNATTACHED) {
-			dev_info(dev, "Type-C plug out\n");
-			mtk_usb_extcon_set_role(extcon, USB_ROLE_NONE);
+			dev_info(dev, "Type-C plug out,hub_state=%d,cur_role=%d\n",
+				 extcon->hub_state, extcon->c_role);
+			if (!extcon->hub_state)
+				mtk_usb_extcon_set_role(extcon, USB_ROLE_NONE);
+			if (extcon->typec_src_online)
+				extcon->typec_src_online = false;
 		}
 		break;
 	case TCP_NOTIFY_DR_SWAP:
@@ -437,9 +484,11 @@ static int mtk_extcon_tcpc_notifier(struct notifier_block *nb,
 			dev_info(dev, "switch role to device\n");
 			mtk_usb_extcon_set_role(extcon, USB_ROLE_DEVICE);
 		} else if (noti->swap_state.new_role == PD_ROLE_DFP &&
-				extcon->c_role != USB_ROLE_HOST) {
+				(extcon->c_role != USB_ROLE_HOST ||
+				 extcon->hub_state)) {
 			dev_info(dev, "switch role to host\n");
 			mtk_usb_extcon_set_role(extcon, USB_ROLE_HOST);
+			extcon->typec_src_online = true;
 		} else
 			dev_info(dev, "wrong condition\n");
 
@@ -486,34 +535,30 @@ static void mtk_usb_extcon_detect_cable(struct work_struct *work)
 	struct mtk_extcon_info *extcon = container_of(to_delayed_work(work),
 		struct mtk_extcon_info, wq_detcable);
 	enum usb_role role;
-	int id, vbus;
+	int id;
 
-	/* check ID and VBUS */
+	/* check ID */
 	id = extcon->id_gpiod ?
 		gpiod_get_value_cansleep(extcon->id_gpiod) : 1;
-	vbus = extcon->vbus_gpiod ?
-		gpiod_get_value_cansleep(extcon->vbus_gpiod) : id;
-
-	/* check if vbus detect by charger */
-	if (extcon->usb_psy)
-		vbus = 0;
 
 	if (!id)
 		role = USB_ROLE_HOST;
-	else if (vbus)
+	else if (usb_is_online(extcon) && extcon->c_role == USB_ROLE_HOST)
 		role = USB_ROLE_DEVICE;
 	else
 		role = USB_ROLE_NONE;
 
-	dev_dbg(extcon->dev, "id %d, vbus %d, set role: %s\n",
-			id, vbus, usb_role_string(role));
+	dev_info(extcon->dev, "%s: id %d, set role: %s,typec_src_online=%d,extcon_suspend =%d\n",
+		 __func__, id, usb_role_string(role),
+		 extcon->typec_src_online, extcon->extcon_suspend);
 
 	if (role == USB_ROLE_HOST)
-		mtk_usb_extcon_set_vbus(extcon, true);
+		mtk_usb_extcon_set_hub(extcon, true);
 	else
-		mtk_usb_extcon_set_vbus(extcon, false);
+		mtk_usb_extcon_set_hub(extcon, false);
 
-	mtk_usb_extcon_set_role(extcon, role);
+	if (!extcon->typec_src_online)
+		mtk_usb_extcon_set_role(extcon, role);
 }
 
 static irqreturn_t mtk_usb_gpio_handle(int irq, void *dev_id)
@@ -524,6 +569,34 @@ static irqreturn_t mtk_usb_gpio_handle(int irq, void *dev_id)
 	queue_delayed_work(system_power_efficient_wq, &extcon->wq_detcable, 0);
 
 	return IRQ_HANDLED;
+}
+
+static int mtk_usb_extcon_hub_gpio_init(struct mtk_extcon_info *extcon)
+{
+	struct device *dev = extcon->dev;
+
+	extcon->usb_5v_en_gpiod = devm_gpiod_get_optional(dev, "usb_5v_en",
+							  GPIOD_OUT_LOW);
+	if (IS_ERR_OR_NULL(extcon->usb_5v_en_gpiod)) {
+		dev_err(dev, "get usb_5v_en_gpio gpio err\n");
+		return PTR_ERR(extcon->usb_5v_en_gpiod);
+	}
+
+	extcon->hub_reset_gpiod = devm_gpiod_get_optional(dev, "hub_reset",
+							  GPIOD_OUT_LOW);
+	if (IS_ERR_OR_NULL(extcon->hub_reset_gpiod)) {
+		dev_err(dev, "get hub_reset_gpio gpio err\n");
+		return PTR_ERR(extcon->hub_reset_gpiod);
+	}
+
+	extcon->usb_msel_gpiod = devm_gpiod_get_optional(dev, "usb_msel",
+							 GPIOD_OUT_LOW);
+	if (IS_ERR_OR_NULL(extcon->usb_msel_gpiod)) {
+		dev_err(dev, "get usb_msel_gpio gpio err\n");
+		return PTR_ERR(extcon->usb_msel_gpiod);
+	}
+
+	return 0;
 }
 
 static int mtk_usb_extcon_gpio_init(struct mtk_extcon_info *extcon)
@@ -537,21 +610,13 @@ static int mtk_usb_extcon_gpio_init(struct mtk_extcon_info *extcon)
 		return PTR_ERR(extcon->id_gpiod);
 	}
 
-	extcon->vbus_gpiod = devm_gpiod_get_optional(dev, "vbus", GPIOD_IN);
-	if (IS_ERR(extcon->vbus_gpiod)) {
-		dev_info(dev, "get vbus gpio err\n");
-		return PTR_ERR(extcon->vbus_gpiod);
-	}
-
-	if (!extcon->id_gpiod && !extcon->vbus_gpiod) {
-		dev_info(dev, "failed to get gpios\n");
+	if (!extcon->id_gpiod) {
+		dev_info(dev, "failed to get id_gpio\n");
 		return -ENODEV;
 	}
 
 	if (extcon->id_gpiod)
 		ret = gpiod_set_debounce(extcon->id_gpiod, USB_GPIO_DEB_US);
-	if (extcon->vbus_gpiod)
-		ret = gpiod_set_debounce(extcon->vbus_gpiod, USB_GPIO_DEB_US);
 
 	INIT_DELAYED_WORK(&extcon->wq_detcable, mtk_usb_extcon_detect_cable);
 
@@ -567,22 +632,6 @@ static int mtk_usb_extcon_gpio_init(struct mtk_extcon_info *extcon)
 						dev_name(dev), extcon);
 		if (ret < 0) {
 			dev_info(dev, "failed to request ID IRQ\n");
-			return ret;
-		}
-	}
-
-	if (extcon->vbus_gpiod) {
-		extcon->vbus_irq = gpiod_to_irq(extcon->vbus_gpiod);
-		if (extcon->vbus_irq < 0) {
-			dev_info(dev, "failed to get VBUS IRQ\n");
-			return extcon->vbus_irq;
-		}
-		ret = devm_request_threaded_irq(dev, extcon->vbus_irq,
-						NULL, mtk_usb_gpio_handle,
-						USB_GPIO_IRQ_FLAG,
-						dev_name(dev), extcon);
-		if (ret < 0) {
-			dev_info(dev, "failed to request VBUS IRQ\n");
 			return ret;
 		}
 	}
@@ -736,6 +785,12 @@ static int mtk_usb_extcon_probe(struct platform_device *pdev)
 	if (ret < 0)
 		dev_err(dev, "failed to init psy\n");
 
+	/* USB hub gpios */
+	extcon->extcon_suspend = false;
+	ret = mtk_usb_extcon_hub_gpio_init(extcon);
+	if (ret < 0)
+		dev_info(dev, "failed to init hub_gpio pin\n");
+
 	/* get id/vbus gpio resources */
 	ret = mtk_usb_extcon_gpio_init(extcon);
 	if (ret < 0)
@@ -765,26 +820,29 @@ static void mtk_usb_extcon_shutdown(struct platform_device *pdev)
 	dev_info(extcon->dev, "shutdown\n");
 
 	mtk_usb_extcon_set_vbus(extcon, false);
+	mtk_usb_extcon_set_hub(extcon, false);
 }
 
 static int __maybe_unused mtk_usb_extcon_suspend(struct device *dev)
 {
 	struct mtk_extcon_info *extcon = dev_get_drvdata(dev);
 
+	printk("%s 0000\n", __func__);
 	if (device_may_wakeup(dev)) {
+		dev_info(extcon->dev, "suspend may wakeup\n");
 		if (extcon->id_gpiod)
 			enable_irq_wake(extcon->id_irq);
-		if (extcon->vbus_gpiod)
-			enable_irq_wake(extcon->vbus_irq);
 		return 0;
 	}
 
+	printk("%s 1111\n", __func__);
 	if (extcon->id_gpiod)
 		disable_irq(extcon->id_irq);
-	if (extcon->vbus_gpiod)
-		disable_irq(extcon->vbus_irq);
 
 	pinctrl_pm_select_sleep_state(dev);
+
+	extcon->extcon_suspend = true;
+	mtk_usb_extcon_set_hub(extcon, false);
 
 	return 0;
 }
@@ -793,24 +851,25 @@ static int __maybe_unused mtk_usb_extcon_resume(struct device *dev)
 {
 	struct mtk_extcon_info *extcon = dev_get_drvdata(dev);
 
+	printk("%s 0000\n", __func__);
 	if (device_may_wakeup(dev)) {
+		dev_info(extcon->dev, "resume may wakeup\n");
 		if (extcon->id_gpiod)
 			disable_irq_wake(extcon->id_irq);
-		if (extcon->vbus_gpiod)
-			disable_irq_wake(extcon->vbus_irq);
 		return 0;
 	}
 
+	printk("%s 1111\n", __func__);
 	pinctrl_pm_select_default_state(dev);
 
 	if (extcon->id_gpiod)
 		enable_irq(extcon->id_irq);
-	if (extcon->vbus_gpiod)
-		enable_irq(extcon->vbus_irq);
 
-	if (extcon->id_gpiod || extcon->vbus_gpiod)
+	if (extcon->id_gpiod)
 		queue_delayed_work(system_power_efficient_wq,
 				   &extcon->wq_detcable, 0);
+
+	extcon->extcon_suspend = false;
 
 	return 0;
 }
