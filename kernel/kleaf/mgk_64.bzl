@@ -302,7 +302,6 @@ mgk_64_kleaf_device_modules_srcs = [
     "//kernel_device_modules-{}/drivers/char/rpmb:srcs".format(kernel_version),
     "//kernel_device_modules-{}/drivers/cpufreq:srcs".format(kernel_version),
     "//kernel_device_modules-{}/drivers/devfreq:ddk_makefiles".format(kernel_version),
-    "//kernel_device_modules-{}/drivers/device_info:ddk_src".format(kernel_version),
     "//kernel_device_modules-{}/drivers/misc/mediatek/cameraisp/dpe:srcs".format(kernel_version),
     "//kernel_device_modules-{}/drivers/dma/mediatek:ddk_src".format(kernel_version),
     "//kernel_device_modules-{}/drivers/pwm:ddk_src".format(kernel_version),
@@ -517,8 +516,6 @@ mgk_64_kleaf_device_modules_srcs = [
     "//kernel_device_modules-{}/drivers/misc/mediatek/performance/game:srcs".format(kernel_version),
     "//kernel_device_modules-{}/drivers/misc/mediatek/performance/fpsgo_v8:ddk_srcs".format(kernel_version),
     "//kernel_device_modules-{}/drivers/misc/mediatek/performance/fpsgo_v3:ddk_srcs".format(kernel_version),
-    "//kernel_device_modules-{}/oem/tinno_charger:ddk_src".format(kernel_version),
-    #"//kernel_device_modules-{}/oem/tinno_tp/focaltech_touch:srcs".format(kernel_version),
 ]
 
 mgk_64_kleaf_device_modules_kconfigs = [
@@ -528,7 +525,6 @@ mgk_64_kleaf_device_modules_kconfigs = [
     "//kernel_device_modules-{}/drivers/clocksource:ddk_kconfigs".format(kernel_version),
     "//kernel_device_modules-{}/drivers/cpufreq:ddk_kconfigs".format(kernel_version),
     "//kernel_device_modules-{}/drivers/devfreq:ddk_kconfigs".format(kernel_version),
-    "//kernel_device_modules-{}/drivers/device_info:ddk_kconfigs".format(kernel_version),
     "//kernel_device_modules-{}/drivers/dma/mediatek:ddk_kconfigs".format(kernel_version),
     "//kernel_device_modules-{}/drivers/tty/serial/8250:ddk_kconfigs".format(kernel_version),
     "//kernel_device_modules-{}/drivers/i2c/busses:ddk_kconfigs".format(kernel_version),
@@ -740,7 +736,6 @@ mgk_64_kleaf_device_modules_kconfigs = [
     "//kernel_device_modules-{}/drivers/misc/mediatek/pkvm_seninf:ddk_kconfigs".format(kernel_version),
     "//kernel_device_modules-{}/drivers/misc/mediatek/pkvm_cmdq:ddk_kconfigs".format(kernel_version),
     "//kernel_device_modules-{}/drivers/misc/mediatek/ssc:ddk_kconfigs".format(kernel_version),
-    "//kernel_device_modules-{}/oem/tinno_charger:ddk_kconfigs".format(kernel_version),
 ]
 
 mgk_64_kleaf_device_modules = [
@@ -751,7 +746,6 @@ mgk_64_kleaf_device_modules = [
     "//kernel_device_modules-{}/drivers/clocksource:timer-mediatek".format(kernel_version),
     "//kernel_device_modules-{}/drivers/cpufreq:mediatek-cpufreq-hw".format(kernel_version),
     "//kernel_device_modules-{}/drivers/devfreq:mtk-dvfsrc-devfreq".format(kernel_version),
-    "//kernel_device_modules-{}/drivers/device_info:device_info".format(kernel_version),
     "//kernel_device_modules-{}/drivers/dma/mediatek:mtk-cqdma".format(kernel_version),
     "//kernel_device_modules-{}/drivers/dma/mediatek:mtk-uart-apdma".format(kernel_version),
     "//kernel_device_modules-{}/drivers/tty/serial/8250:8250_mtk".format(kernel_version),
@@ -859,7 +853,6 @@ mgk_64_kleaf_device_modules = [
     "//kernel_device_modules-{}/drivers/input/touchscreen/GT9895:gt9895".format(kernel_version),
     "//kernel_device_modules-{}/drivers/input/touchscreen/GT9896S:gt9896s".format(kernel_version),
     #"//kernel_device_modules-{}/drivers/input/touchscreen/focaltech_touch:focaltech_touch".format(kernel_version),
-    "//kernel_device_modules-{}/oem/tinno_tp/focaltech_touch:focaltech_touch".format(kernel_version),
     "//kernel_device_modules-{}/drivers/input/touchscreen/GT9966:gt9966".format(kernel_version),
     "//kernel_device_modules-{}/drivers/input/touchscreen/gt9xx:gt9xx_touch".format(kernel_version),
     "//kernel_device_modules-{}/drivers/input/touchscreen/NT36532:nt36532".format(kernel_version),
@@ -1263,11 +1256,6 @@ mgk_64_kleaf_device_modules = [
     "//kernel_device_modules-{}/drivers/misc/mediatek/performance/game:mtk_game".format(kernel_version),
     "//kernel_device_modules-{}/drivers/misc/mediatek/task_turbo:vip_engine".format(kernel_version),
     "//kernel_device_modules-{}/drivers/misc/mediatek/performance:frs".format(kernel_version),
-    "//kernel_device_modules-{}/oem/tinno_charger:oem_tinno_charger".format(kernel_version),
-    "//kernel_device_modules-{}/oem/tinno_charger/switch_charger/sc8960x:sc8960x".format(kernel_version),
-    "//kernel_device_modules-{}/oem/tinno_charger/switch_charger/cx2560x:cx2560x".format(kernel_version),
-    "//kernel_device_modules-{}/oem/tinno_charger/typec/upm7610:upm7610".format(kernel_version),
-    "//kernel_device_modules-{}/oem/tinno_charger/typec/aw35615:aw35615".format(kernel_version),
 ]
 
 mgk_64_kleaf_platform_modules = {

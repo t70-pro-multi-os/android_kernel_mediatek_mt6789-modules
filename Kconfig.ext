@@ -134,9 +134,3 @@ source "$(KCONFIG_EXT_PREFIX)drivers/hooks/geniezone_vendor_hooks/Kconfig"
 
 source "$(KCONFIG_EXT_PREFIX)/drivers/trusty/Kconfig"
 
-source "$(KCONFIG_EXT_PREFIX)drivers/device_info/Kconfig"
-
-source "$(KCONFIG_EXT_PREFIX)oem/tinno_charger/Kconfig"
-
-source "$(KCONFIG_EXT_PREFIX)oem/tinno_tp/Kconfig"
-
