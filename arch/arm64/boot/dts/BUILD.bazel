@@ -1,0 +1,34 @@
+# Device tree of the Teclast T70 Pro for Kleaf: MediaTek's MT6789 SoC tree (mt6789.dtb) and the
+# board overlay (t70pro.dtbo), built by define_mgk(dtb_files = ...) with the "dtbs" goal.
+
+load("//build/kernel/kleaf:kernel.bzl", "kernel_dtstree")
+
+kernel_dtstree(
+    name = "mtk_dt",
+    srcs = glob(
+        [
+            "Makefile",
+            "mediatek/Makefile",
+            "mediatek/**/*.dtsi",
+            "mediatek/**/*.dts",
+            "mediatek/**/*.dtso",
+        ],
+        exclude = [
+            "**/.*",
+            "**/.*/**",
+            "**/BUILD.bazel",
+            "**/*.bzl",
+        ],
+    ) + [
+        "//kernel_device_modules-6.12:mgk_dt-bindings",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+filegroup(
+    name = "mtk_dtbo",
+    srcs = [
+        "//kernel_device_modules-6.12:mgk_64_k612.user/t70pro.dtbo",
+    ],
+    visibility = ["//visibility:public"],
+)
