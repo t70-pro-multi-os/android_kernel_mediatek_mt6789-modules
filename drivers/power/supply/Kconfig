@@ -305,6 +305,21 @@ config CHARGER_BQ2589X
 	  bq2589x charger IC Battery Charger. The base name for this driver is
 	  'bq2589x_charger.c'.
 
+config CHARGER_SC8989X
+	tristate "SouthChip SC8989X switching charger driver"
+	depends on I2C
+	depends on OF
+	depends on MTK_CHARGER
+	depends on USB_MTK_HDRC
+	depends on REGULATOR
+	help
+	  Say Y or M here to enable the driver for the SouthChip
+	  SC89890H/SC89890W/SC89895/SC8950 I2C switching chargers, as used
+	  on the Teclast T70 Pro. It registers a MediaTek charger class
+	  device and a USB power supply, does BC1.2 detection, PE/PE+2.0
+	  current patterns and the OTG VBUS boost regulator.
+	  The module is called sc8989x_charger.
+
 config CHARGER_SGM41516D
     tristate "CHARGER_SGM41516D"
     #depends on MTK_CHARGER
