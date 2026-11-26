@@ -7,6 +7,7 @@
  */
 
 #include <linux/module.h>
+#include <linux/pinctrl/consumer.h>
 #include <linux/pm_runtime.h>
 #include <sound/pcm_params.h>
 #include <sound/soc.h>
@@ -80,6 +81,11 @@ static int mt6789_spk_i2s_in_type_get(struct snd_kcontrol *kcontrol,
 	return 0;
 }
 
+/* speaker amplifier enable pins (AW882xx) */
+static struct pinctrl *spk_en_pinctrl;
+static struct pinctrl_state *spk_en_high;
+static struct pinctrl_state *spk_en_low;
+
 static int mt6789_mt6366_spk_amp_event(struct snd_soc_dapm_widget *w,
 					struct snd_kcontrol *kcontrol,
 					int event)
@@ -92,9 +98,13 @@ static int mt6789_mt6366_spk_amp_event(struct snd_soc_dapm_widget *w,
 	switch (event) {
 	case SND_SOC_DAPM_POST_PMU:
 		/* spk amp on control */
+		if (spk_en_pinctrl && spk_en_high && spk_en_low)
+			pinctrl_select_state(spk_en_pinctrl, spk_en_high);
 		break;
 	case SND_SOC_DAPM_PRE_PMD:
 		/* spk amp off control */
+		if (spk_en_pinctrl && spk_en_high && spk_en_low)
+			pinctrl_select_state(spk_en_pinctrl, spk_en_low);
 		break;
 	default:
 		break;
@@ -519,7 +529,10 @@ SND_SOC_DAILINK_DEFS(ap_dmic,
 	DAILINK_COMP_ARRAY(COMP_EMPTY()));
 SND_SOC_DAILINK_DEFS(i2s0,
 	DAILINK_COMP_ARRAY(COMP_CPU("I2S0")),
-	DAILINK_COMP_ARRAY(COMP_DUMMY()),
+	DAILINK_COMP_ARRAY(COMP_CODEC("aw882xx_smartpa.1-0034",
+				      "aw882xx-aif-1-34"),
+			   COMP_CODEC("aw882xx_smartpa.1-0035",
+				      "aw882xx-aif-1-35")),
 	DAILINK_COMP_ARRAY(COMP_EMPTY()));
 SND_SOC_DAILINK_DEFS(i2s1,
 	DAILINK_COMP_ARRAY(COMP_CPU("I2S1")),
@@ -531,7 +544,10 @@ SND_SOC_DAILINK_DEFS(i2s2,
 	DAILINK_COMP_ARRAY(COMP_EMPTY()));
 SND_SOC_DAILINK_DEFS(i2s3,
 	DAILINK_COMP_ARRAY(COMP_CPU("I2S3")),
-	DAILINK_COMP_ARRAY(COMP_DUMMY()),
+	DAILINK_COMP_ARRAY(COMP_CODEC("aw882xx_smartpa.1-0034",
+				      "aw882xx-aif-1-34"),
+			   COMP_CODEC("aw882xx_smartpa.1-0035",
+				      "aw882xx-aif-1-35")),
 	DAILINK_COMP_ARRAY(COMP_EMPTY()));
 SND_SOC_DAILINK_DEFS(hw_gain1,
 	DAILINK_COMP_ARRAY(COMP_CPU("HW Gain 1")),
@@ -1114,6 +1130,35 @@ int mtk_update_scp_audio_info(struct snd_soc_card *card,
 }
 #endif
 
+static int mt6789_spk_get_dt(struct device *dev)
+{
+	int ret;
+
+	spk_en_pinctrl = devm_pinctrl_get(dev);
+	if (IS_ERR(spk_en_pinctrl)) {
+		ret = PTR_ERR(spk_en_pinctrl);
+		dev_err(dev, "%s(), ret %d, cannot get spk_en_pinctrl!\n",
+			__func__, ret);
+		return -ENODEV;
+	}
+
+	spk_en_high = pinctrl_lookup_state(spk_en_pinctrl, "spk_en_high");
+	if (IS_ERR(spk_en_high)) {
+		ret = PTR_ERR(spk_en_high);
+		dev_err(dev, "%s(), pinctrl_lookup_state %s fail, ret %d\n",
+			__func__, "spk_en_high", ret);
+	}
+
+	spk_en_low = pinctrl_lookup_state(spk_en_pinctrl, "spk_en_low");
+	if (IS_ERR(spk_en_low)) {
+		ret = PTR_ERR(spk_en_low);
+		dev_err(dev, "%s(), pinctrl_lookup_state %s fail, ret %d\n",
+			__func__, "spk_en_low", ret);
+	}
+
+	return 0;
+}
+
 static int mt6789_mt6366_dev_probe(struct platform_device *pdev)
 {
 	struct snd_soc_card *card = &mt6789_mt6366_soc_card;
@@ -1151,6 +1196,10 @@ static int mt6789_mt6366_dev_probe(struct platform_device *pdev)
 			"spk_node of_get_child_by_name fail\n");
 		return -EINVAL;
 	}
+
+	ret = mt6789_spk_get_dt(&pdev->dev);
+	if (ret)
+		printk("mt6789_spk_get_dt error!!");
 
 	for_each_card_prelinks(card, i, dai_link) {
 		if (!dai_link->platforms->name)
