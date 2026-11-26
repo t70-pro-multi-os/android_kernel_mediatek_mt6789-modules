@@ -170,7 +170,7 @@ static int pd_tcp_notifier_call(struct notifier_block *nb,
 
 	switch (event) {
 	case TCP_NOTIFY_PD_STATE:
-		dev_info(info->dev, "%s pd state = %d\n",
+		dev_info(info->dev, "%s pd state conn = %d\n",
 				    __func__, noti->pd_state.connected);
 		mutex_lock(&info->idx_lock);
 		if (noti->pd_state.connected >= ARRAY_SIZE(pd_connect_tbl))
@@ -184,6 +184,7 @@ static int pd_tcp_notifier_call(struct notifier_block *nb,
 	case TCP_NOTIFY_TYPEC_STATE:
 		old_state = noti->typec_state.old_state;
 		new_state = noti->typec_state.new_state;
+		printk("%s: TCP_NOTIFY_TYPEC_STATE\n", __func__);
 
 		if (old_state == TYPEC_UNATTACHED &&
 		    (new_state == TYPEC_ATTACHED_NORP_SRC ||
@@ -211,9 +212,16 @@ static int pd_tcp_notifier_call(struct notifier_block *nb,
 		dev_info(info->dev, "%s: sink vbus mv:%d, ma:%d, type:%d\n",
 			__func__, noti->vbus_state.mv, noti->vbus_state.ma,
 			noti->vbus_state.type);
+		pr_info("%s: hhy test sink vbus mv:%d, ma:%d, type:(0x%x) PD_DETECT:(0x%x)\n",
+			__func__, noti->vbus_state.mv, noti->vbus_state.ma,
+			noti->vbus_state.type, TCP_VBUS_CTRL_PD_DETECT);
 		if (noti->vbus_state.type & TCP_VBUS_CTRL_PD_DETECT)
-			srcu_notifier_call_chain(&adapter->evt_nh,
+			printk("hhy test 11111111111111111111111111\n");
+		srcu_notifier_call_chain(&adapter->evt_nh,
 					 MTK_SINK_VBUS, &noti->vbus_state.ma);
+		srcu_notifier_call_chain(&adapter->evt_nh,
+					 MTK_SINK_VBUS_TYPE, &noti->vbus_state.type);
+		printk("hhy test 2222222222222222222222222\n");
 		break;
 	}
 
@@ -559,8 +567,9 @@ stop_repeat:
 		goto out;
 	if (info->force_cv)
 		data->support_cc = false;
-	dev_info(info->dev, "%s select cap_idx[%d], power limit[%d,%dW]\n",
-			    __func__, apdo_idx, data->pwr_lmt, data->pdp);
+	dev_info(info->dev, "%s select cap_idx[%d], power limit[%d,%dW] force_cv=%d support_cc=%d\n",
+			    __func__, apdo_idx, data->pwr_lmt, data->pdp,
+			    info->force_cv, data->support_cc);
 out:
 	if (ret != MTK_ADAPTER_OK)
 		dev_notice(info->dev, "%s fail(%d)\n", __func__, ret);

@@ -69,6 +69,7 @@ enum adapter_event {
 	MTK_UFCS_DETACH,
 	MTK_UFCS_ATTACH,
 	MTK_UFCS_FAIL,
+	MTK_SINK_VBUS_TYPE,
 };
 
 enum adapter_property {
