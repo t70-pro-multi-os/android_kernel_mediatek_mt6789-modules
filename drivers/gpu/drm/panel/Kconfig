@@ -356,6 +356,19 @@ config DRM_PANEL_TIANMA_TL1270100
 		resolution and uses 24-bits RGB per pixel. It provides a
 		MIPI DSI interface to host.
 
+config DRM_PANEL_ALONG_CYX_CV101WU_LH1038B
+	tristate "CYX CV101WU LH1038B eDP panel behind IT6151 (Teclast T70 Pro)"
+	depends on OF
+	depends on DRM_MIPI_DSI
+	depends on BACKLIGHT_CLASS_DEVICE
+	help
+	  Say Y here if you want to enable support for the CYX CV101WU
+	  LH1038B panel of the Teclast T70 Pro. The panel has a 2240x1400
+	  resolution at 60Hz and is driven over 4-lane MIPI DSI video mode
+	  through an ITE IT6151 DSI-to-eDP bridge, which is configured by
+	  the separate lcm_it6151_i2c driver. This driver sequences the
+	  panel and bridge power GPIOs and needs mtk_panel_ext.
+
 config DRM_PANEL_ALPHA_JDI_NT36672E_CPHY_VDO
 	tristate "ALPHA JDI FHD+ CPHY vdo mode panel"
 	depends on OF

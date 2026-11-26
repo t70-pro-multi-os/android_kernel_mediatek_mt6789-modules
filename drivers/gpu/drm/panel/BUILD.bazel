@@ -107,6 +107,7 @@ PANELS = [
     "panel-hx-nt37701-dphy-cmd",
     "panel-hx-nt37701-dphy-cmd-120hz",
     "panel-vtdr6126a-vdo",
+    "panel-along_cyx_cv101wu_lh1038b",
 ]
 
 [define_mgk_ddk_ko(
