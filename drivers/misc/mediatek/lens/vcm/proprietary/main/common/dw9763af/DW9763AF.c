@@ -16,7 +16,7 @@
 #include "lens_info.h"
 
 #define AF_DRVNAME "DW9763AF_DRV"
-#define AF_I2C_SLAVE_ADDR 0x18
+#define AF_I2C_SLAVE_ADDR 0x1C
 #define AF_DEBUG
 #ifdef AF_DEBUG
 #define LOG_INF(format, args...)                                               \
@@ -264,13 +264,13 @@ int DW9763AF_PowerDown(struct i2c_client *pstAF_I2Cclient,
 	if (*g_pAF_Opened == 0) {
 		int i4RetValue = 0;
 		u8 data = 0x0;
-		char puSendCmd[2] = {0x00, 0x01};
+		char puSendCmd[2] = {0x02, 0x01};
 
 		g_pstAF_I2Cclient->addr = AF_I2C_SLAVE_ADDR;
 		g_pstAF_I2Cclient->addr = g_pstAF_I2Cclient->addr >> 1;
 		i4RetValue = i2c_master_send(g_pstAF_I2Cclient, puSendCmd, 2);
-		data = read_data(0x00);
-		LOG_INF("Addr:0x00 Data:0x%x\n", data);
+		data = read_data(0x02);
+		LOG_INF("Addr:0x02 Data:0x%x\n", data);
 		LOG_INF("apply - %d\n", i4RetValue);
 		if (i4RetValue < 0)
 			return -1;
