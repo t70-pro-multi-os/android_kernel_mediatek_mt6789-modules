@@ -35,6 +35,10 @@
 #if IS_ENABLED(CONFIG_MTK_SCP_AUDIO)
 #include "../audio_scp/mtk-scp-audio-pcm.h"
 #endif
+/*
+ * T70 Pro: Teclast's file has 4 more lines above mt6789_fe_trigger()
+ * (stock AUDIO_AEE() __LINE__ 203); they left no code in the module.
+ */
 /* FORCE_FPGA_ENABLE_IRQ use irq in fpga */
 /* #define FORCE_FPGA_ENABLE_IRQ */
 
@@ -5485,6 +5489,14 @@ static ssize_t mt6789_debug_read_reg(char *buffer, int size, struct mtk_base_afe
 }
 
 #ifdef CONFIG_DEBUG_FS
+/*
+ * T70 Pro: Teclast's file has 8 more lines between
+ * afe_sysfs_debug_read() and here (stock alloc tags: lines 3133 and
+ * 5508, MediaTek's 3129 and 5496); they left no code in the module.
+ * These lines keep __LINE__ of the code below the same as in the
+ * stock module.
+ */
+
 static ssize_t mt6789_debugfs_read(struct file *file, char __user *buf,
 				   size_t count, loff_t *pos)
 {
