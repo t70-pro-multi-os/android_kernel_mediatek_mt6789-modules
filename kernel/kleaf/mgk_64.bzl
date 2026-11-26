@@ -4957,8 +4957,10 @@ def get_overlay_modules_list():
         mgk_64_kleaf_device_modules.append("//kernel_device_modules-{}/drivers/gpu/drm/panel:panel-along_cyx_cv101wu_lh1038b".format(kernel_version))
         mgk_64_kleaf_device_modules.append("//kernel_device_modules-{}/drivers/power/supply:sc8989x_charger".format(kernel_version))
         mgk_64_kleaf_device_modules.append("//kernel_device_modules-{}/drivers/misc/mediatek/typec/tcpc:tcpc_husb311".format(kernel_version))
-        # leds-gpio.ko from the kernel tree (CONFIG_LEDS_GPIO=m)
-        for l in (mgk_64_common_modules, mgk_64_common_eng_modules,
+        # leds-gpio.ko from the kernel tree (CONFIG_LEDS_GPIO=m). The device build
+        # makes it (mgk_64_common_{eng,userdebug,user}_modules); the GKI kernel's list
+        # (mgk_64_common_modules) only has what the GKI configuration builds.
+        for l in (mgk_64_common_eng_modules,
                   mgk_64_common_userdebug_modules, mgk_64_common_user_modules):
             l.append("drivers/leds/leds-gpio.ko")
 
