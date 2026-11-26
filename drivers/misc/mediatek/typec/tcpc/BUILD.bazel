@@ -33,6 +33,7 @@ CHIP_NAME = [
     "rt1711h",
     "rt1718s",
     "hl5280",
+    "husb311",
 ]
 
 define_mgk_ddk_ko(

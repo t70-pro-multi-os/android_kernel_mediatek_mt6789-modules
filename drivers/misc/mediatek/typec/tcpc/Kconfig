@@ -78,6 +78,15 @@ config TCPC_RT1718S
 	  TypeC port Controller
 	  Driver
 
+config TCPC_HUSB311
+	tristate "Hynetek HUSB311 TypeC port Controller Driver"
+	depends on TCPC_CLASS
+	depends on I2C
+	help
+	  Say Y or M to enable the driver for the Hynetek HUSB311
+	  USB Type-C / Power Delivery port controller, as used on the
+	  Teclast T70 Pro. The module is called tcpc_husb311.
+
 config MTK_HL1280_AUDIO_SWITCH
         tristate "audio switch"
         depends on TCPC_CLASS
