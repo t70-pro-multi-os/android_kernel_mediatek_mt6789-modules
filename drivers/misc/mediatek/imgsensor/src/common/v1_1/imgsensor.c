@@ -61,6 +61,8 @@ static DEFINE_MUTEX(gimgsensor_mutex);
 static DEFINE_MUTEX(gimgsensor_open_mutex);
 
 struct IMGSENSOR gimgsensor;
+/* T70 Pro: the sensor slot imgsensor_check_is_alive() is probing */
+enum IMGSENSOR_SENSOR_IDX curr_imgsensor_alive_idx;
 MUINT32 last_id;
 
 /******************************************************************************
@@ -501,8 +503,9 @@ static void imgsensor_init_sensor_list(void)
 
 	ret = of_property_read_string(of_node, "cust-sensor", &penable_sensor);
 	if (ret < 0) {
-		PK_DBG("Property cust-sensor not defined\n");
+		printk("%s : Property cust-sensor not defined\n", __func__);
 		while (psensor_list->id && i < MAX_NUM_OF_SUPPORT_SENSOR) {
+			printk("%s: i=%d,name: %s\n", __func__, i, psensor_list->name);
 			pimgsensor->psensor_list[i] = psensor_list;
 			i++;
 			psensor_list++;
@@ -520,6 +523,14 @@ static void imgsensor_init_sensor_list(void)
 }
 
 /******************************************************************************
+ * cust_get_imgsensor_alive_idx
+ ******************************************************************************/
+enum IMGSENSOR_SENSOR_IDX cust_get_imgsensor_alive_idx(void)
+{
+	return curr_imgsensor_alive_idx;
+}
+
+/******************************************************************************
  * imgsensor_check_is_alive
  ******************************************************************************/
 static inline int imgsensor_check_is_alive(struct IMGSENSOR_SENSOR *psensor)
@@ -532,6 +543,8 @@ static inline int imgsensor_check_is_alive(struct IMGSENSOR_SENSOR *psensor)
 	struct IMGSENSOR_SENSOR_INST *psensor_inst = &psensor->inst;
 
 	IMGSENSOR_PROFILE_INIT(&psensor_inst->profile_time);
+	/* for the sensor drivers, see cust_get_imgsensor_alive_idx() */
+	curr_imgsensor_alive_idx = psensor_inst->sensor_idx;
 	ret = imgsensor_hw_power(&pimgsensor->hw,
 			psensor,
 			IMGSENSOR_HW_POWER_STATUS_ON);
@@ -545,10 +558,10 @@ static inline int imgsensor_check_is_alive(struct IMGSENSOR_SENSOR *psensor)
 
 	/* not implement this feature ID */
 	if (sensorID == 0 || sensorID == 0xFFFFFFFF) {
-		PK_DBG("Fail to get sensor ID %x\n", sensorID);
+		printk("Fail to get sensor ID %x\n", sensorID);
 		err = ERROR_SENSOR_CONNECT_FAIL;
 	} else {
-		PK_DBG("Sensor found ID = 0x%x\n", sensorID);
+		printk("Sensor found ID = 0x%x\n", sensorID);
 		err = ERROR_NONE;
 	}
 
@@ -573,6 +586,8 @@ int imgsensor_set_driver(struct IMGSENSOR_SENSOR *psensor)
 
 	imgsensor_mutex_init(psensor_inst);
 
+	printk("%s: i2c_dev: %d\n", __func__,
+		imgsensor_custom_config[(unsigned int)psensor_inst->sensor_idx].i2c_dev);
 	imgsensor_i2c_init(&psensor_inst->i2c_cfg,
 		imgsensor_custom_config[(unsigned int)psensor_inst->sensor_idx].i2c_dev);
 
@@ -582,6 +597,7 @@ int imgsensor_set_driver(struct IMGSENSOR_SENSOR *psensor)
 		PK_DBG("[%s]:[Load Sensor Init][%s]\n", __func__, psensor_inst->psensor_list->name);
 		if (pimgsensor->psensor_list[i]->init) {
 			pimgsensor->psensor_list[i]->init(&psensor->pfunc);
+			printk("%s:i = %d\n", __func__, i);
 
 			if (psensor->pfunc) {
 				/* get sensor name */
@@ -593,7 +609,7 @@ int imgsensor_set_driver(struct IMGSENSOR_SENSOR *psensor)
 #endif
 
 				if (!imgsensor_check_is_alive(psensor)) {
-					PK_DBG(
+					printk(
 					"[%s] :[%d][%s]\n",
 					__func__,
 					psensor_inst->sensor_idx,
@@ -610,7 +626,7 @@ int imgsensor_set_driver(struct IMGSENSOR_SENSOR *psensor)
 					psensor_inst->sensor_idx);
 			}
 		} else {
-			PK_DBG("ERROR:NULL sensor list\n");
+			printk("ERROR:NULL sensor list\n");
 		}
 
 		i++;

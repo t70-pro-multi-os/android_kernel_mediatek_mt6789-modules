@@ -419,6 +419,11 @@
 #define OV13B10LZ_SENSOR_ID                     0x0d42
 #define OV13B10_SENSOR_ID                       0x560d42
 #define OV13B10MAIN_SENSOR_ID                   0x560d42
+/* T70 Pro */
+#define OV08D10_SENSOR_ID                       0x5608
+#define GC6153_SENSOR_ID                        0x6153
+#define GC05A2F_SENSOR_ID                       0x05a3
+#define GC030A_SENSOR_ID                        0x030a
 #define OV02B10_SENSOR_ID                       0x002b
 
 
@@ -708,6 +713,11 @@
 #define SENSOR_DRVNAME_IMX355_MIPI_RAW          "imx355_mipi_raw"
 #define SENSOR_DRVNAME_OV13B10_MIPI_RAW         "ov13b10_mipi_raw"
 #define SENSOR_DRVNAME_OV13B10MAIN_MIPI_RAW     "ov13b10main_mipi_raw"
+/* T70 Pro */
+#define SENSOR_DRVNAME_OV08D10_MIPI_RAW         "ov08d10_mipi_raw"
+#define SENSOR_DRVNAME_GC6153_MIPI_RAW          "gc6153_mipi_raw"
+#define SENSOR_DRVNAME_GC05A2F_MIPI_RAW         "gc05a2f_mipi_raw"
+#define SENSOR_DRVNAME_GC030A_MIPI_RAW          "gc030a_mipi_raw"
 #define SENSOR_DRVNAME_OV02B10_MIPI_RAW         "ov02b10_mipi_raw"
 #define SENSOR_DRVNAME_MAX96712_MIPI_YUV        "max96712_mipi_yuv"
 #define SENSOR_DRVNAME_MAX96712ISX_MIPI_YUV     "max96712isx_mipi_yuv"

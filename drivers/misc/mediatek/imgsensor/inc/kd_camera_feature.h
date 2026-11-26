@@ -28,6 +28,9 @@ enum IMGSENSOR_SENSOR_IDX {
 	IMGSENSOR_SENSOR_IDX_NONE,
 };
 
+/* T70 Pro: the sensor slot being probed (imgsensor.c) */
+enum IMGSENSOR_SENSOR_IDX cust_get_imgsensor_alive_idx(void);
+
 enum CAMERA_DUAL_CAMERA_SENSOR_ENUM {
 	DUAL_CAMERA_NONE_SENSOR        = 0,
 	DUAL_CAMERA_MAIN_SENSOR        = 1,

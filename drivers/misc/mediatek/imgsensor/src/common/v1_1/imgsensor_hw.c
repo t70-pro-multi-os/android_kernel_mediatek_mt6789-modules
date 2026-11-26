@@ -116,7 +116,7 @@ enum IMGSENSOR_RETURN imgsensor_hw_init(struct IMGSENSOR_HW *phw)
 					IS_MT6855(phw->g_platform_id))
 					pcust_pwr_cfg->i2c_dev = IMGSENSOR_I2C_DEV_4;
 				else
-					pcust_pwr_cfg->i2c_dev = IMGSENSOR_I2C_DEV_2;
+					pcust_pwr_cfg->i2c_dev = IMGSENSOR_I2C_DEV_4;
 			}
 			break;
 		default:
@@ -208,7 +208,7 @@ enum IMGSENSOR_RETURN imgsensor_hw_init(struct IMGSENSOR_HW *phw)
 		if (of_property_read_string(
 			of_node, str_prop_name,
 			&phw->enable_sensor_by_index[i]) < 0) {
-			PK_DBG("Property cust-sensor not defined\n");
+			printk("Property cust-sensor i= %d not defined\n", i);
 			phw->enable_sensor_by_index[i] = NULL;
 		}
 	}
@@ -353,7 +353,7 @@ enum IMGSENSOR_RETURN imgsensor_hw_power(
 	char *curr_sensor_name = psensor->inst.psensor_list->name;
 	char str_index[LENGTH_FOR_SNPRINTF];
 
-	PK_DBG("sensor_idx %d, power %d curr_sensor_name %s, enable list %s\n",
+	printk("sensor_idx %d, power %d curr_sensor_name %s, enable list %s\n",
 		sensor_idx,
 		pwr_status,
 		curr_sensor_name,
