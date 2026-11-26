@@ -2383,7 +2383,7 @@ static int mtk_i2c_do_transfer(struct mtk_i2c *i2c, struct i2c_msg *msgs,
 
 	if (i2c->irq_stat & (I2C_HS_NACKERR | I2C_ACKERR)) {
 		i2c->last_addr = mtk_i2c_read(i2c, OFFSET_SLAVE_ADDR1);
-		dev_info(i2c->dev, "addr: %x, transfer ACK error\n", msgs->addr);
+		dev_info(i2c->dev, "addr: %x, transfer ACK error,bus num=%d\n", msgs->addr, i2c->adap.nr);
 		mtk_i2c_init_hw(i2c);
 		if (i2c->ch_offset_i2c) {
 			mtk_i2c_write_shadow(i2c, I2C_RESUME_ARBIT, OFFSET_START);
@@ -2674,6 +2674,7 @@ static int mtk_i2c_parse_dt(struct device_node *np, struct mtk_i2c *i2c)
 	of_property_read_u32(np, "sda-gpio-id", &i2c->sda_gpio_id);
 	i2c->wake_scp_check_en = of_property_read_bool(np, "mediatek,wake-scp-check-en");
 	i2c->fifo_use_polling = of_property_read_bool(np, "mediatek,fifo-use-polling");
+	printk("hhy test i2c->fifo_use_polling=%d\n", i2c->fifo_use_polling);
 
 	if (i2c->ch_offset_i2c != i2c->i2c_offset_scp) {
 		ret = of_property_read_u32(np, "i2c-autosuspend-delay", &i2c->auto_suspend_delay);
