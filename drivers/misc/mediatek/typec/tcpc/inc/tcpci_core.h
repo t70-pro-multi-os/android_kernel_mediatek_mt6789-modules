@@ -182,9 +182,6 @@ struct tcpc_ops {
 	int (*alert_vendor_defined_handler)(struct tcpc_device *tcpc);
 	int (*set_auto_dischg_discnt)(struct tcpc_device *tcpc, bool en);
 	int (*get_vbus_voltage)(struct tcpc_device *tcpc, u32 *vbus);
-#if IS_ENABLED(CONFIG_OEM_TCPC)
-	int (*set_watchdog)(struct tcpc_device *tcpc, bool en);
-#endif /* CONFIG_OEM_TCPC */
 
 #if CONFIG_WATER_DETECTION
 	int (*set_water_protection)(struct tcpc_device *tcpc, bool en);
@@ -283,7 +280,6 @@ struct tcpc_device {
 	uint8_t typec_remote_rp_level;
 	uint8_t typec_wait_ps_change;
 	bool typec_polarity;
-	int typec_polarity_int;//Add for cc orient by linxinrong
 	bool typec_drp_try_timeout;
 	bool typec_lpm;
 	bool typec_power_ctrl;

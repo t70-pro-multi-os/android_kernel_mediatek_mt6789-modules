@@ -16,7 +16,6 @@
 
 #define RT_PD_MANAGER_VERSION	"1.0.11"
 
-static int otg_state = 3;//Add for FTM OTG test by linxinrong
 static bool dbg_log_en = true;
 module_param(dbg_log_en, bool, 0644);
 #define mt_dbg(dev, fmt, ...) \
@@ -128,7 +127,7 @@ static int pd_tcp_notifier_call(struct notifier_block *nb,
 				 "%s OTG plug in, polarity = %d\n",
 				 __func__, noti->typec_state.polarity);
 			/* enable host connection */
-			otg_state = 1;//Add for FTM OTG test by linxinrong
+
 			typec_set_data_role(rpmd->typec_port[idx], TYPEC_HOST);
 			typec_set_pwr_role(rpmd->typec_port[idx], TYPEC_SOURCE);
 			switch (noti->typec_state.local_rp_level) {
@@ -155,7 +154,6 @@ static int pd_tcp_notifier_call(struct notifier_block *nb,
 			    old_state == TYPEC_ATTACHED_DEBUG) &&
 			    new_state == TYPEC_UNATTACHED) {
 			dev_info(rpmd->dev, "%s OTG plug out\n", __func__);
-			otg_state = 0;//Add for FTM OTG test by linxinrong
 			/* disable host connection */
 		} else if (old_state == TYPEC_UNATTACHED &&
 			   new_state == TYPEC_ATTACHED_AUDIO) {
@@ -386,18 +384,6 @@ static int find_port_index(struct rt_pd_manager_data *rpmd,
 
 	return 0;
 }
-
-/*Add for FTM OTG test by linxinrong start*/
-static ssize_t otg_state_show(struct device *dev, struct device_attribute *attr,
-		char *buf) {
-	return snprintf(buf,sizeof(buf),"%d\n",otg_state);
-}
-static ssize_t otg_state_store(struct device *dev, struct device_attribute *attr,
-		const char *buf, size_t len) {
-	return 0;
-}
-static DEVICE_ATTR(otg_state, 0664, otg_state_show, otg_state_store);
-/*Add for FTM OTG test by linxinrong end*/
 
 static int tcpc_typec_try_role(struct typec_port *port, int role)
 {
@@ -721,13 +707,6 @@ static int rt_pd_manager_probe(struct platform_device *pdev)
 			goto out;
 		}
 	}
-
-	/*Add for FTM OTG test by linxinrong start*/
-	ret = device_create_file(&pdev->dev, &dev_attr_otg_state);
-	if(ret){
-		dev_notice(rpmd->dev, "%s create otg state fail\n",__func__);
-	}
-	/*Add for FTM OTG test by linxinrong end*/
 	dev_info(rpmd->dev, "%s OK!!\n", __func__);
 
 	return 0;

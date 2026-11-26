@@ -87,15 +87,6 @@ config TCPC_HUSB311
 	  USB Type-C / Power Delivery port controller, as used on the
 	  Teclast T70 Pro. The module is called tcpc_husb311.
 
-config MTK_HL1280_AUDIO_SWITCH
-        tristate "audio switch"
-        depends on TCPC_CLASS
-        help
-          Say Y to enable
-          HL HL1290
-          TypeC port Controller
-          Driver
-
 config USB_PD_VBUS_STABLE_TOUT
 	int "PD VBUS Stable Timeout"
 	depends on USB_POWER_DELIVERY

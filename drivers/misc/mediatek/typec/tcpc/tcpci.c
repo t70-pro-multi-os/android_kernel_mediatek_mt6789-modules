@@ -667,7 +667,6 @@ int tcpci_notify_typec_state(struct tcpc_device *tcpc)
 	tcp_noti.typec_state.rp_level = tcpc->typec_remote_rp_level;
 	tcp_noti.typec_state.local_rp_level = tcpc->typec_local_rp_level;
 	tcp_noti.typec_state.polarity = tcpc->typec_polarity;
-	tcp_noti.typec_state.polarity = tcpc->typec_polarity_int;//Add for cc orient by linxinrong
 	tcp_noti.typec_state.old_state = tcpc->typec_attach_old;
 	tcp_noti.typec_state.new_state = tcpc->typec_attach_new;
 

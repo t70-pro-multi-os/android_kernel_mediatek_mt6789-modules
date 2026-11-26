@@ -1037,7 +1037,6 @@ mgk_64_kleaf_device_modules = [
     "//kernel_device_modules-{}/drivers/misc/mediatek/typec/tcpc:tcpc_class".format(kernel_version),
     "//kernel_device_modules-{}/drivers/misc/mediatek/typec/tcpc:tcpc_rt1711h".format(kernel_version),
     "//kernel_device_modules-{}/drivers/misc/mediatek/typec/tcpc:tcpc_rt1718s".format(kernel_version),
-    "//kernel_device_modules-{}/drivers/misc/mediatek/typec/tcpc:tcpc_hl5280".format(kernel_version),
     "//kernel_device_modules-{}/drivers/misc/mediatek/typec/mux:mux_switch".format(kernel_version),
     "//kernel_device_modules-{}/drivers/misc/mediatek/typec/mux:ps5170".format(kernel_version),
     "//kernel_device_modules-{}/drivers/misc/mediatek/typec/mux:ptn36241g".format(kernel_version),
