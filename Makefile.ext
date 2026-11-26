@@ -52,6 +52,8 @@ obj-y += ../$(DEVICE_MODULES_REL_DIR)/drivers/rpmsg/
 
 obj-y += ../$(DEVICE_MODULES_REL_DIR)/drivers/input/keyboard/
 
+obj-y += ../$(DEVICE_MODULES_REL_DIR)/drivers/input/misc/
+
 obj-y += ../$(DEVICE_MODULES_REL_DIR)/drivers/phy/mediatek/
 
 obj-y += ../$(DEVICE_MODULES_REL_DIR)/drivers/thermal/mediatek/

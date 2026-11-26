@@ -60,6 +60,8 @@ obj-y += drivers/tee/
 
 obj-y += drivers/gpu/drm/mediatek/
 
+obj-y += drivers/input/misc/
+
 obj-y += drivers/input/touchscreen/
 
 obj-y += drivers/gpu/drm/panel/

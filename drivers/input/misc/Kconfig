@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: GPL-2.0-only
+#
+# Miscellaneous input drivers of MediaTek device modules
+#
+
+config INPUT_HALL_SENSOR_P
+	tristate "Hall effect switch (cover sensor) on a GPIO"
+	depends on INPUT && OF && GPIOLIB
+	help
+	  Say Y here to support a hall effect switch, such as the cover
+	  sensor of the Teclast T70 Pro, wired to a GPIO with interrupt.
+	  When a magnet comes close or goes away, the driver sends a key
+	  press of near_keycode (default KEY_SLEEP) or far_keycode (default
+	  KEY_WAKEUP) on the input device "switch".
+
+	  The device tree node is found by its name, hall_para:
+	  hall_int_port (GPIO, required), hall_name, near_keycode,
+	  far_keycode, hall_far_gpvalue (GPIO level that means "far",
+	  default 0) and wakeup-source.
+
+	  To compile this driver as a module, choose M here: the
+	  module will be called hall_sensor_p.
