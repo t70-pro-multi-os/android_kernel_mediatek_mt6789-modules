@@ -121,6 +121,10 @@ static int led_pwm_create_fwnode(struct device *dev, struct mt_leds_pwm *priv)
 			fwnode_handle_put(fwnode);
 			break;
 		}
+
+		/* setMaxBrightness() starts from last_hw_brightness */
+		led_data->m_led.last_hw_brightness =
+			led_data->m_led.hw_brightness;
 		pr_info("parse led: %s, num: %d, max: %d",
 			led.name, priv->num_leds, led.max_brightness);
 	}
