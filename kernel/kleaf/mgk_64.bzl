@@ -88,6 +88,7 @@ mgk_64_kleaf_modules = [
     "//vendor/mediatek/kernel_modules/mtkcam/isp_pspm:isp_pspm",
     #"//vendor/mediatek/kernel_modules/sched_int:sched_int",
     "//vendor/mediatek/kernel_modules/mtkcam/img_frm_sync:mtk-img-frm-sync",
+    "//vendor/mediatek/kernel_modules/perf_common_cus:perf_common_cus",
 ]
 
 mgk_64_kleaf_eng_modules = [
