@@ -2234,6 +2234,16 @@ uint8_t himax_mcu_tp_info_check(void)
 		/*0x100071FF 0=ratio_1 10=ratio_10*/
 		hx_s_ic_data->fw_stylus_ratio = data[3];
 		if (hx_s_ic_data->stylus_id_v2 !=
+			hx_s_ic_data->fw_stylus_id_v2 &&
+			!hx_stylus_id_v2_from_dt &&
+			hx_s_ic_data->fw_stylus_id_v2 <= 1) {
+			I("%s: STYLUS_ID_V2 follows FW = %d (was %d)\n",
+				__func__, hx_s_ic_data->fw_stylus_id_v2,
+				hx_s_ic_data->stylus_id_v2);
+			hx_s_ic_data->stylus_id_v2 =
+				hx_s_ic_data->fw_stylus_id_v2;
+		}
+		if (hx_s_ic_data->stylus_id_v2 !=
 			hx_s_ic_data->fw_stylus_id_v2) {
 			err_cnt++;
 			W("%s: STYLUS_ID_V2, Set = %d ; FW = %d", __func__,

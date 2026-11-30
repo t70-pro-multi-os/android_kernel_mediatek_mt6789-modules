@@ -128,6 +128,7 @@ struct himax_platform_data {
 
 };
 
+extern bool hx_stylus_id_v2_from_dt;
 extern int himax_bus_read(uint8_t cmd, uint8_t *buf, uint32_t len);
 extern int himax_bus_write(uint8_t cmd, uint32_t addr, uint8_t *data,
 	uint32_t len);

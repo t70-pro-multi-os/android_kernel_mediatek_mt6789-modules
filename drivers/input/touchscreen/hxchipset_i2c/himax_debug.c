@@ -3083,8 +3083,8 @@ static int himax_pen_info_read(struct seq_file *m)
 {
 	int ret = NO_ERR;
 
-	if (FIX_HX_STYLUS_FUNC != 0 ||
-		FIX_HX_STYLUS_ID_V2 != 0) {
+	if (hx_s_ic_data->stylus_func == 1 &&
+		hx_s_ic_data->stylus_id_v2 == 1) {
 		seq_printf(m,
 			"Pen Battery info:\n");
 		seq_printf(m,

@@ -288,6 +288,7 @@ void himax_parse_dt_ic_info(struct himax_ts_data *ts,
 	char *str_max_pt = "max-pt";
 	char *str_int_edge = "int-edge";
 	char *str_stylus_func = "stylus-func";
+	char *str_stylus_id_v2 = "stylus-id-v2";
 	char *str_proj = "himax,proj-name";
 #if defined(HX_BOOT_UPGRADE) || defined(HX_ZERO_FLASH)
 	char *str_fw_name_tail = "firmware.bin";
@@ -375,6 +376,22 @@ void himax_parse_dt_ic_info(struct himax_ts_data *ts,
 	} else
 		I("%s, No definition: %s!\n", __func__, buff);
 
+	/* Pen packet format. Unset, it follows what the firmware reports
+	 * (himax_mcu_tp_info_check): the T70 firmware sends format v2 (pen ID
+	 * and battery) while the built-in default is v1, which misreads
+	 * tilt Y, hover and both side buttons.
+	 */
+	hx_stylus_id_v2_from_dt = false;
+	hx_gen_ic_info(
+		buff, ts->proj_name, str_stylus_id_v2);
+	if (of_property_read_u32(dt, buff, &data) == 0) {
+		hx_s_ic_data->stylus_id_v2 = data;
+		hx_stylus_id_v2_from_dt = true;
+		I("%s,Now parse:%s=%d\n",
+			__func__, buff, hx_s_ic_data->stylus_id_v2);
+	} else
+		I("%s, No definition: %s!\n", __func__, buff);
+
 
 #if defined(HX_BOOT_UPGRADE) || defined(HX_ZERO_FLASH)
 
@@ -420,6 +437,10 @@ void himax_parse_dt_ic_info(struct himax_ts_data *ts,
 		hx_s_ic_data->int_is_edge, hx_s_ic_data->stylus_func);
 }
 EXPORT_SYMBOL(himax_parse_dt_ic_info);
+
+/* stylus-id-v2 came from the device tree (else it follows the firmware) */
+bool hx_stylus_id_v2_from_dt;
+EXPORT_SYMBOL(hx_stylus_id_v2_from_dt);
 
 int himax_bus_read(uint8_t cmd, uint8_t *buf, uint32_t len)
 {
