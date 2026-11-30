@@ -249,6 +249,106 @@ unmap_dma_buffer(struct musb_request *request, struct musb *musb)
  * @param status the status to complete the request with
  * Context: controller locked, IRQs blocked.
  */
+/*
+ * Reconnect after a bus suspend the host never ends.
+ *
+ * On the Teclast T70 Pro the link to a computer sometimes dies in the middle
+ * of a transfer: the controller reports SUSPEND (no SOF for 3 ms) while the
+ * host reports the device as not responding, and neither side ever signals
+ * RESUME or RESET again. The disconnect check after SUSPEND
+ * (do_disconnect_check_work) sees VBUS and leaves it alone, so adb stays dead
+ * until the cable is plugged in again.
+ *
+ * A host does not suspend a bus in the middle of a transfer. So when SUSPEND
+ * comes within t70_stuck_active_ms of a completed bulk or interrupt transfer,
+ * with VBUS present and the gadget connected, and no RESUME, RESET or
+ * DISCONNECT follows within t70_stuck_wait_ms, drop the D+ pullup for 300 ms
+ * and raise it again: the host sees a new device and enumerates it, as after
+ * a replug. An idle bus that a sleeping computer suspended is never touched.
+ */
+static bool t70_stuck_reconnect = true;
+module_param(t70_stuck_reconnect, bool, 0644);
+MODULE_PARM_DESC(t70_stuck_reconnect,
+	"Reconnect when the bus suspends in the middle of a transfer and is never resumed");
+static unsigned int t70_stuck_active_ms = 250;
+module_param(t70_stuck_active_ms, uint, 0644);
+MODULE_PARM_DESC(t70_stuck_active_ms,
+	"A suspend this soon after a completed transfer counts as one in the middle of a transfer");
+static unsigned int t70_stuck_wait_ms = 2000;
+module_param(t70_stuck_wait_ms, uint, 0644);
+MODULE_PARM_DESC(t70_stuck_wait_ms,
+	"How long such a suspend may last before the gadget reconnects");
+
+static struct musb *t70_stuck_musb;
+static struct delayed_work t70_stuck_work;
+static unsigned long t70_last_xfer;	/* jiffies of the last bulk/int completion */
+static atomic_t t70_bus_seq = ATOMIC_INIT(0);	/* RESUME, RESET, DISCONNECT */
+static int t70_suspend_seq;
+
+static void musb_pullup(struct musb *musb, int is_on, bool usb_in);
+
+static void t70_stuck_bus_event(void)
+{
+	atomic_inc(&t70_bus_seq);
+}
+
+/* Called with musb->lock held, from the SUSPEND interrupt. */
+static void t70_stuck_arm(struct musb *musb)
+{
+	unsigned long last = READ_ONCE(t70_last_xfer);
+
+	if (!t70_stuck_reconnect || t70_stuck_musb != musb)
+		return;
+	if (!musb->softconnect || !musb->gadget_driver || musb->is_host)
+		return;
+	if (!last || time_after(jiffies, last + msecs_to_jiffies(t70_stuck_active_ms)))
+		return;
+	t70_suspend_seq = atomic_read(&t70_bus_seq);
+	mod_delayed_work(system_wq, &t70_stuck_work,
+			 msecs_to_jiffies(t70_stuck_wait_ms));
+}
+
+static bool t70_still_stuck(struct musb *musb)
+{
+	u8 devctl;
+
+	if (!musb->power || !musb->is_suspended || musb->is_host ||
+	    !musb->softconnect || !musb->gadget_driver)
+		return false;
+	if (musb->xceiv->otg->state != OTG_STATE_B_PERIPHERAL)
+		return false;
+	if (atomic_read(&t70_bus_seq) != t70_suspend_seq)
+		return false;
+	devctl = musb_readb(musb->mregs, MUSB_DEVCTL);
+	return (devctl & MUSB_DEVCTL_VBUS) == MUSB_DEVCTL_VBUS;
+}
+
+static void t70_stuck_work_fn(struct work_struct *work)
+{
+	struct musb *musb = t70_stuck_musb;
+	unsigned long flags;
+	bool stuck;
+
+	if (!musb)
+		return;
+	spin_lock_irqsave(&musb->lock, flags);
+	stuck = t70_still_stuck(musb);
+	if (stuck)
+		musb_pullup(musb, 0, false);
+	spin_unlock_irqrestore(&musb->lock, flags);
+	if (!stuck)
+		return;
+
+	pr_notice("musb-hdrc: bus suspended in the middle of a transfer and not resumed for %u ms with VBUS present: reconnecting\n",
+		  t70_stuck_wait_ms);
+	msleep(300);
+
+	spin_lock_irqsave(&musb->lock, flags);
+	if (musb->softconnect && !musb->is_host)
+		musb_pullup(musb, 1, false);
+	spin_unlock_irqrestore(&musb->lock, flags);
+}
+
 void musb_g_giveback(struct musb_ep *ep,
 		     struct usb_request *request,
 		     int status) __releases(ep->musb->lock)
@@ -267,6 +367,8 @@ void musb_g_giveback(struct musb_ep *ep,
 	trace_musb_g_giveback(req);
 
 	musb = req->musb;
+	if (req->epnum != 0)
+		WRITE_ONCE(t70_last_xfer, jiffies);
 
 	ep->busy = 1;
 	spin_unlock(&musb->lock);
@@ -2551,6 +2653,8 @@ int musb_gadget_setup(struct musb *musb)
 	if (status)
 		goto err;
 
+	INIT_DELAYED_WORK(&t70_stuck_work, t70_stuck_work_fn);
+	t70_stuck_musb = musb;
 	return 0;
 err:
 	musb->g.dev.parent = NULL;
@@ -2560,6 +2664,10 @@ err:
 
 void musb_gadget_cleanup(struct musb *musb)
 {
+	if (t70_stuck_musb == musb) {
+		t70_stuck_musb = NULL;
+		cancel_delayed_work_sync(&t70_stuck_work);
+	}
 	usb_del_gadget_udc(&musb->g);
 }
 
@@ -2740,6 +2848,7 @@ static int musb_gadget_stop(struct usb_gadget *g)
 
 void musb_g_resume(struct musb *musb)
 {
+	t70_stuck_bus_event();
 	musb->is_suspended = 0;
 	switch (musb->xceiv->otg->state) {
 	case OTG_STATE_B_IDLE:
@@ -2782,6 +2891,7 @@ void musb_g_suspend(struct musb *musb)
 			spin_lock(&musb->lock);
 		}
 		musb_sync_with_bat(musb, USB_SUSPEND);
+		t70_stuck_arm(musb);
 		break;
 	default:
 		/* REVISIT if B_HOST, clear DEVCTL.HOSTREQ;
@@ -2803,6 +2913,7 @@ void musb_g_disconnect(struct musb *musb)
 {
 	void __iomem *mregs = musb->mregs;
 	u8 devctl = musb_readb(mregs, MUSB_DEVCTL);
+	t70_stuck_bus_event();
 
 	DBG(2, "devctl %02x\n", devctl);
 
@@ -2851,6 +2962,7 @@ void musb_g_reset(struct musb *musb)
 	u8 devctl = musb_readb(mbase, MUSB_DEVCTL);
 	u8 power;
 	struct musb_ep		*ep;
+	t70_stuck_bus_event();
 
 	DBG(2, "<== %s driver '%s'\n", (devctl & MUSB_DEVCTL_BDEVICE)
 	    ? "B-Device" : "A-Device",
