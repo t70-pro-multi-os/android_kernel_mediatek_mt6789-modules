@@ -25,6 +25,25 @@
 		alignment = <0 0x1000>;
 		alloc-ranges = <0 0x40000000 0 0x80000000>;
 	};
+
+	/*
+	 * ramoops in a region of our own. LK's region (mblock-2-pstore at
+	 * 0x48090000, passed as ramoops.* parameters) is refilled by LK's
+	 * kedump from the expdb partition at every boot, so the kernel's
+	 * records there never survive a restart. This one sits in plain RAM
+	 * below LK's top-of-memory blocks (0x23fa00000 and up); the kernel's
+	 * ramoops takes a device tree region over the module parameters.
+	 * Records of oopses and panics, the console and pmsg.
+	 */
+	t70_ramoops: t70-ramoops@23f000000 {
+		compatible = "ramoops";
+		reg = <0x2 0x3f000000 0x0 0x200000>;
+		no-map;
+		record-size = <0x20000>;
+		console-size = <0x80000>;
+		pmsg-size = <0x80000>;
+		ecc-size = <16>;
+	};
 };
 
 &mtkheap_region_svp {
