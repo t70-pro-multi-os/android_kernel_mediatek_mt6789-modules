@@ -2309,6 +2309,93 @@ static bool mtk_atomic_changes_fb(struct drm_atomic_state *state)
 /* a frame normally takes one or two refreshes to reach the GCE callback */
 #define MTK_KMS_FRAME_DONE_TIMEOUT_MS 100
 
+/*
+ * Send a generic KMS client's event that is still in mtk_crtc->event and
+ * that no frame on the GCE is going to send: the frame atomic_begin
+ * numbered for it (kms_event_frame) was not queued, or (stale) the caller
+ * gave up waiting for it.  Not an event the HWC path is going to send
+ * (pending_needs_vblank).  Caller holds no event_lock.
+ */
+static void mtk_atomic_kms_send_held_event(struct mtk_drm_crtc *mtk_crtc,
+					   bool stale)
+{
+	struct drm_crtc *crtc = &mtk_crtc->base;
+	unsigned long flags;
+
+	spin_lock_irqsave(&crtc->dev->event_lock, flags);
+	if (mtk_crtc->event && !mtk_crtc->pending_needs_vblank &&
+	    (stale || (int)(mtk_crtc->kms_event_frame -
+			    (unsigned int)atomic_read(&mtk_crtc->kms_frames_queued)) > 0)) {
+		drm_crtc_send_vblank_event(crtc, mtk_crtc->event);
+		drm_crtc_vblank_put(crtc);
+		mtk_crtc->event = NULL;
+	}
+	spin_unlock_irqrestore(&crtc->dev->event_lock, flags);
+}
+
+/*
+ * A generic KMS client's page-flip event can be pending on only one frame
+ * of a CRTC (mtk_crtc->event).  As with the DRM atomic helpers, a
+ * nonblocking commit (or legacy page flip) that brings another event fails
+ * with -EBUSY until it has been sent, and a blocking one waits for it.
+ */
+static int mtk_atomic_kms_event_stall(struct drm_atomic_state *state,
+				      bool async)
+{
+	struct drm_crtc *crtc;
+	struct drm_crtc_state *new_crtc_state;
+	int i;
+
+	for_each_new_crtc_in_state(state, crtc, new_crtc_state, i) {
+		struct mtk_drm_crtc *mtk_crtc = to_mtk_crtc(crtc);
+
+		if (!new_crtc_state->event || !READ_ONCE(mtk_crtc->event))
+			continue;
+
+		if (async)
+			return -EBUSY;
+
+		/* mtk_crtc_kms_frame_latched() wakes this queue */
+		if (!wait_event_timeout(mtk_crtc->kms_frame_done_wq,
+				!READ_ONCE(mtk_crtc->event),
+				msecs_to_jiffies(MTK_KMS_FRAME_DONE_TIMEOUT_MS))) {
+			DDPMSG("%s: crtc%d event of frame %u not sent after %d ms\n",
+			       __func__, drm_crtc_index(crtc),
+			       mtk_crtc->kms_event_frame,
+			       MTK_KMS_FRAME_DONE_TIMEOUT_MS);
+			mtk_atomic_kms_send_held_event(mtk_crtc, true);
+		}
+	}
+
+	return 0;
+}
+
+/*
+ * After the frames of a generic KMS client's commit went to the GCE: send
+ * the events that no frame is going to send.  A CRTC the commit switched
+ * off gets no atomic_begin, so its event is still in the state; an event
+ * atomic_begin took is left over when atomic_flush did not queue its frame.
+ * Called with the CRTC locks held.
+ */
+static void mtk_atomic_kms_send_stray_events(struct drm_device *drm,
+					     struct drm_atomic_state *state)
+{
+	struct drm_crtc *crtc;
+	struct drm_crtc_state *new_crtc_state;
+	unsigned long flags;
+	int i;
+
+	for_each_new_crtc_in_state(state, crtc, new_crtc_state, i) {
+		if (new_crtc_state->event) {
+			spin_lock_irqsave(&drm->event_lock, flags);
+			drm_crtc_send_vblank_event(crtc, new_crtc_state->event);
+			new_crtc_state->event = NULL;
+			spin_unlock_irqrestore(&drm->event_lock, flags);
+		}
+		mtk_atomic_kms_send_held_event(to_mtk_crtc(crtc), false);
+	}
+}
+
 static int mtk_atomic_commit(struct drm_device *drm,
 			     struct drm_atomic_state *state, bool async)
 {
@@ -2320,9 +2407,16 @@ static int mtk_atomic_commit(struct drm_device *drm,
 	unsigned int pf = 0;
 	struct drm_crtc_state *new_crtc_state = NULL;
 	struct mtk_crtc_state *mtk_crtc_state = NULL;
+	bool kms_generic = !mtk_drm_hwc_layering_seen(drm);
 	bool kms_blocking;
 	uint32_t kms_wait_mask = 0;
 	unsigned int kms_seq[MAX_CRTC] = {0};
+
+	if (kms_generic) {
+		ret = mtk_atomic_kms_event_stall(state, async);
+		if (ret)
+			return ret;
+	}
 
 	DDP_PROFILE("[PROFILE] %s+\n", __func__);
 	cpu_hotplug_disable();
@@ -2364,8 +2458,7 @@ static int mtk_atomic_commit(struct drm_device *drm,
 	 * puts a new framebuffer on a plane.  Nonblocking commits, and all of
 	 * the HWC's (once its layering data has been seen), return as before.
 	 */
-	kms_blocking = !async && !mtk_drm_hwc_layering_seen(drm) &&
-		       mtk_atomic_changes_fb(state);
+	kms_blocking = !async && kms_generic && mtk_atomic_changes_fb(state);
 
 	crtc_mask = mtk_atomic_crtc_mask(drm, state);
 
@@ -2487,6 +2580,9 @@ static int mtk_atomic_commit(struct drm_device *drm,
 			kms_wait_mask |= BIT(i);
 		}
 	}
+
+	if (kms_generic)
+		mtk_atomic_kms_send_stray_events(drm, state);
 
 	mutex_nested_time_end = sched_clock();
 	mutex_nested_time_period =

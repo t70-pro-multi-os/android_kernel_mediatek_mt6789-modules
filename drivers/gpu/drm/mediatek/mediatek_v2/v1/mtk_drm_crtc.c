@@ -10967,6 +10967,48 @@ static ktime_t mtk_check_preset_fence_timestamp(struct drm_crtc *crtc)
 	return cur_time;
 }
 #ifdef MTK_DRM_CMDQ_ASYNC
+/*
+ * A frame queued for a generic KMS client has been taken by the display:
+ * the GCE waited for the frame done that ends the frame being scanned out
+ * and wrote this one's registers, which the next frame uses.  Send the
+ * page-flip event the frame carries and let a blocking commit waiting for
+ * it return.
+ *
+ * With MTK_DRM_ASYNC_HANDLE this runs from the GCE completion callback in
+ * interrupt context, before the frame is handed to the signal_fence
+ * kthread.  The rest of the frame's bookkeeping (_ddp_cmdq_cb()) waits for
+ * that kthread and for the commit and CRTC locks; a client that draws its
+ * next frame only after the event (kmscube, Mir's gbm-kms) should not.
+ *
+ * The event is sent by the frame atomic_begin numbered for it
+ * (kms_event_frame), or by a later one if that frame never reached the GCE,
+ * never by a frame that was queued before it.  Frames of a CRTC complete in
+ * order, so kms_frames_done only grows.
+ */
+static void mtk_crtc_kms_frame_latched(struct mtk_drm_crtc *mtk_crtc,
+				       struct mtk_cmdq_cb_data *cb_data)
+{
+	struct drm_crtc *crtc = &mtk_crtc->base;
+	unsigned long flags;
+
+	if (!cb_data->kms_generic)
+		return;
+
+	spin_lock_irqsave(&crtc->dev->event_lock, flags);
+	if (mtk_crtc->event && !mtk_crtc->pending_needs_vblank &&
+	    (int)(cb_data->kms_frame_seq - mtk_crtc->kms_event_frame) >= 0) {
+		drm_crtc_send_vblank_event(crtc, mtk_crtc->event);
+		/* the reference atomic_begin took for this event */
+		drm_crtc_vblank_put(crtc);
+		mtk_crtc->event = NULL;
+	}
+	spin_unlock_irqrestore(&crtc->dev->event_lock, flags);
+
+	atomic_set(&mtk_crtc->kms_frames_done, cb_data->kms_frame_seq);
+	if (wq_has_sleeper(&mtk_crtc->kms_frame_done_wq))
+		wake_up_all(&mtk_crtc->kms_frame_done_wq);
+}
+
 #ifdef MTK_DRM_ASYNC_HANDLE
 static void mtk_disp_signal_fence_worker_signal(struct drm_crtc *crtc, struct cmdq_cb_data data)
 {
@@ -11008,6 +11050,9 @@ static void ddp_cmdq_cb(struct cmdq_cb_data data)
 
 	/* debug log */
 	DDPINFO("%s +\n", __func__);
+
+	/* before the kthread can see (and free) cb_data */
+	mtk_crtc_kms_frame_latched(to_mtk_crtc(crtc), cb_data);
 
 	mtk_disp_signal_fence_worker_signal(crtc, data);
 	DDPINFO("%s -\n", __func__);
@@ -11236,11 +11281,20 @@ static void ddp_cmdq_cb(struct cmdq_cb_data data)
 	 * This frame is now where the page-flip event says it is; let a
 	 * blocking generic KMS commit waiting for it return
 	 * (mtk_atomic_commit()).  Callbacks of a CRTC run in order, so a
-	 * callback that never came is overtaken by the next one.
+	 * callback that never came is overtaken by the next one.  A frame of a
+	 * generic KMS client did this, and sent its event, in
+	 * mtk_crtc_kms_frame_latched() already (from the GCE callback itself
+	 * with MTK_DRM_ASYNC_HANDLE); doing it here again could move
+	 * kms_frames_done back behind a later frame.
 	 */
-	atomic_set(&mtk_crtc->kms_frames_done, cb_data->kms_frame_seq);
-	if (wq_has_sleeper(&mtk_crtc->kms_frame_done_wq))
-		wake_up_all(&mtk_crtc->kms_frame_done_wq);
+#ifndef MTK_DRM_ASYNC_HANDLE
+	mtk_crtc_kms_frame_latched(mtk_crtc, cb_data);
+#endif
+	if (!cb_data->kms_generic) {
+		atomic_set(&mtk_crtc->kms_frames_done, cb_data->kms_frame_seq);
+		if (wq_has_sleeper(&mtk_crtc->kms_frame_done_wq))
+			wake_up_all(&mtk_crtc->kms_frame_done_wq);
+	}
 
 	drm_atomic_state_put(atomic_state);
 
@@ -18167,6 +18221,24 @@ static void mtk_drm_crtc_atomic_begin(struct drm_crtc *crtc,
 			DDPAEE("%s:%d, invalid vblank:%d, crtc:%p\n",
 				__func__, __LINE__,
 				drm_crtc_vblank_get(crtc), crtc);
+#ifdef MTK_DRM_CMDQ_ASYNC
+		if (!mtk_drm_hwc_layering_seen(crtc->dev)) {
+			unsigned long flags;
+
+			/*
+			 * The frame atomic_flush queues next carries the
+			 * event (frames are numbered there, under the CRTC
+			 * lock held here).  The GCE callback of a frame queued
+			 * before must not send it, so the number goes in
+			 * together with the event.
+			 */
+			spin_lock_irqsave(&crtc->dev->event_lock, flags);
+			mtk_crtc->kms_event_frame = (unsigned int)atomic_read(
+				&mtk_crtc->kms_frames_queued) + 1;
+			mtk_crtc->event = mtk_crtc_state->base.event;
+			spin_unlock_irqrestore(&crtc->dev->event_lock, flags);
+		} else
+#endif
 		mtk_crtc->event = mtk_crtc_state->base.event;
 		mtk_crtc_state->base.event = NULL;
 	}
@@ -20964,7 +21036,17 @@ static void mtk_drm_crtc_atomic_flush(struct drm_crtc *crtc,
 		goto end;
 	}
 
-	if (mtk_crtc->event)
+	/*
+	 * A generic KMS client's event is sent by the GCE callback of the frame
+	 * atomic_begin numbered for it (mtk_crtc_kms_frame_latched()); the
+	 * HWC's frames keep the CRTC-wide pending_needs_vblank.
+	 */
+#if !defined(DRM_CMDQ_DISABLE) && defined(MTK_DRM_CMDQ_ASYNC)
+	cb_data->kms_generic = !mtk_drm_hwc_layering_seen(crtc->dev);
+#else
+	cb_data->kms_generic = false;
+#endif
+	if (mtk_crtc->event && !cb_data->kms_generic)
 		mtk_crtc->pending_needs_vblank = true;
 	DDPINFO("mtk_crtc->reset_path %d, %d, %d\n",mtk_crtc->reset_path,
 			old_mtk_state->prop_val[CRTC_PROP_PRES_FENCE_IDX],

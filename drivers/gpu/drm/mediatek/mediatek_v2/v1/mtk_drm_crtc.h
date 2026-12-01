@@ -1374,6 +1374,15 @@ struct mtk_drm_crtc {
 	atomic_t kms_frames_queued;
 	atomic_t kms_frames_done;
 	wait_queue_head_t kms_frame_done_wq;
+
+	/*
+	 * For a generic KMS client's page-flip event in mtk_crtc->event: the
+	 * number of the frame that carries it (kms_frames_queued + 1 when
+	 * atomic_begin took it).  The completion callback of that frame sends
+	 * it (mtk_crtc_kms_frame_latched()), not the callback of a frame
+	 * queued before.  Protected by the DRM event_lock.
+	 */
+	unsigned int kms_event_frame;
 };
 
 enum BL_GAMMA_GAIN {
@@ -1437,6 +1446,11 @@ struct mtk_cmdq_cb_data {
 	uint64_t pts;
 	/* atomic_flush frame number, see mtk_drm_crtc.kms_frames_queued */
 	unsigned int kms_frame_seq;
+	/*
+	 * Frame queued for a generic KMS client (no HWC layering data seen):
+	 * its completion is handled by mtk_crtc_kms_frame_latched().
+	 */
+	bool kms_generic;
 };
 #define TIGGER_INTERVAL_S(x) ((unsigned long long)x*1000*1000*1000)
 extern unsigned int disp_spr_bypass;
