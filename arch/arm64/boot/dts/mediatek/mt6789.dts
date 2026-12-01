@@ -58,11 +58,14 @@
 
 	/* chosen */
 	chosen: chosen {
+		/* T70 Pro: without MediaTek's debug defaults loglevel=8 and
+		 * initcall_debug=1 (~4,600 initcall lines per boot, and with
+		 * it pm_print_times: per-device timings at every suspend). */
 		bootargs = "console=tty0 root=/dev/ram \
-			    loglevel=8  log_buf_len=2M \
+			    log_buf_len=2M \
 			    8250.nr_uarts=4 \
 			    androidboot.hardware=mt6789 \
-			    initcall_debug=1 transparent_hugepage=never \
+			    transparent_hugepage=never \
 			    vmalloc=400M swiotlb=noforce \
 			    android_arch_task_struct_size=512 \
 			    firmware_class.path=/vendor/firmware pelt=8\
