@@ -3092,7 +3092,15 @@ static ssize_t mt_hpt_freq_setting_proc_write
 			&hwpt_data, sizeof(struct plt_ipi_data_s) / 4, 2000);
 	} else if (strcmp(xpu_type, "GPU") == 0) {
 		gpu_hpt_freq = freq;
+		/*
+		 * The legacy GPU-DVFS wrapper's gpufreq_set_mfgsys_config() is
+		 * empty (gpufreq/v2_legacy/gpufreq_v2_legacy.c). Not calling it
+		 * leaves this module without a link to the wrapper, so it loads
+		 * without the GPU-DVFS stack.
+		 */
+#if !IS_ENABLED(CONFIG_MTK_GPU_LEGACY)
 		gpufreq_set_mfgsys_config(CONFIG_PREUVLO, freq);
+#endif
 	} else if (strcmp(xpu_type, "APU") == 0) {
 		apu_hpt_freq = freq;
 		writel(apu_hpt_freq, (void __iomem *)(ppb_sram_base + APU_LIMIT_FREQ_OFFSET));
