@@ -578,20 +578,31 @@ static int sc8989x_get_adc_ibus(struct sc8989x_chip *sc, int *val)
 	int ret;
 	int reg = 0;
 	int chg_stat = 0;
+	bool unlocked;
 
 	sc8989x_field_read(sc, CHG_STAT, &chg_stat);
-	printk("%s,chg_stat=%d\n", __func__, chg_stat);
+	pr_debug("%s,chg_stat=%d\n", __func__, chg_stat);
 
 	/* one shot conversion */
 	sc8989x_field_write(sc, CONV_RATE, 0);
 	sc8989x_field_write(sc, CONV_START, true);
 	msleep(25);
 
-	ret = sc8989x_field_read(sc, ADC_IBUS, &reg);
-	if (ret < 0) {
+	/*
+	 * ADC_IBUS (0x86) is behind the 0x7D key. Unlock first, as
+	 * set_vindpm_track() does, instead of reading it locked: that read
+	 * was refused ("transfer ACK error") at every call, about every 5 s.
+	 * sc8989x_set_key() toggles the lock; the one at the end locks again.
+	 */
+	unlocked = sc8989x_get_key_status(sc) == 0;
+	if (unlocked)
 		sc8989x_set_key(sc);
-	}
 	ret = sc8989x_field_read(sc, ADC_IBUS, &reg);
+	if (ret < 0 && !unlocked) {
+		/* the key state was unknown: the old way, unlock and retry */
+		sc8989x_set_key(sc);
+		ret = sc8989x_field_read(sc, ADC_IBUS, &reg);
+	}
 	*val = reg2val(SC8989X_IBUS, (u8)reg);
 
 	/* back to continuous conversion */
