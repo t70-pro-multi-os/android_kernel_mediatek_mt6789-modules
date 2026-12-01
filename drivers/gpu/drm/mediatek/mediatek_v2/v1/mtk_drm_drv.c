@@ -2287,6 +2287,28 @@ static void mtk_atomic_check_res_switch(struct mtk_drm_private *private,
 	}
 }
 
+/*
+ * Whether a commit puts a new framebuffer on a plane: a flip, or a modeset
+ * with a buffer.
+ */
+static bool mtk_atomic_changes_fb(struct drm_atomic_state *state)
+{
+	struct drm_plane *plane;
+	struct drm_plane_state *old_plane_state, *new_plane_state;
+	int i;
+
+	for_each_oldnew_plane_in_state(state, plane, old_plane_state,
+				       new_plane_state, i)
+		if (new_plane_state->fb &&
+		    new_plane_state->fb != old_plane_state->fb)
+			return true;
+
+	return false;
+}
+
+/* a frame normally takes one or two refreshes to reach the GCE callback */
+#define MTK_KMS_FRAME_DONE_TIMEOUT_MS 100
+
 static int mtk_atomic_commit(struct drm_device *drm,
 			     struct drm_atomic_state *state, bool async)
 {
@@ -2298,6 +2320,9 @@ static int mtk_atomic_commit(struct drm_device *drm,
 	unsigned int pf = 0;
 	struct drm_crtc_state *new_crtc_state = NULL;
 	struct mtk_crtc_state *mtk_crtc_state = NULL;
+	bool kms_blocking;
+	uint32_t kms_wait_mask = 0;
+	unsigned int kms_seq[MAX_CRTC] = {0};
 
 	DDP_PROFILE("[PROFILE] %s+\n", __func__);
 	cpu_hotplug_disable();
@@ -2325,6 +2350,22 @@ static int mtk_atomic_commit(struct drm_device *drm,
 			return ret;
 		}
 	}
+
+	/*
+	 * The commit below is always synchronous up to handing the frame to
+	 * the GCE, nonblock or not, and MT6789's device tree sets
+	 * MTK_DRM_OPT_COMMIT_NO_WAIT_VBLANK, so a blocking commit returned
+	 * before its frame was on screen.  A generic KMS client that flips
+	 * with blocking commits (Mir's atomic-kms) then reused its previous
+	 * front buffer while it was still being scanned out, and was not paced
+	 * to the display.  Such a commit now waits, at the end and with no
+	 * lock held, for the GCE callback of its frame: the point where a
+	 * nonblocking commit gets its page-flip event.  Only for a commit that
+	 * puts a new framebuffer on a plane.  Nonblocking commits, and all of
+	 * the HWC's (once its layering data has been seen), return as before.
+	 */
+	kms_blocking = !async && !mtk_drm_hwc_layering_seen(drm) &&
+		       mtk_atomic_changes_fb(state);
 
 	crtc_mask = mtk_atomic_crtc_mask(drm, state);
 
@@ -2425,7 +2466,27 @@ static int mtk_atomic_commit(struct drm_device *drm,
 	else
 		mtk_atomic_complete(private, state);
 #endif
+	/* frames are numbered in atomic_flush, under the CRTC locks held here */
+	for (i = 0; kms_blocking && i < MAX_CRTC; i++)
+		if (crtc_mask >> i & 0x1)
+			kms_seq[i] = (unsigned int)atomic_read(
+				&to_mtk_crtc(private->crtc[i])->kms_frames_queued);
+
 	mtk_atomic_complete(private, state);
+
+	for (i = 0; kms_blocking && i < MAX_CRTC; i++) {
+		unsigned int seq;
+
+		if (!(crtc_mask >> i & 0x1))
+			continue;
+
+		seq = (unsigned int)atomic_read(
+			&to_mtk_crtc(private->crtc[i])->kms_frames_queued);
+		if (seq != kms_seq[i]) {
+			kms_seq[i] = seq;
+			kms_wait_mask |= BIT(i);
+		}
+	}
 
 	mutex_nested_time_end = sched_clock();
 	mutex_nested_time_period =
@@ -2456,6 +2517,23 @@ cm_unlock:
 	DDP_PROFILE("[PROFILE] %s-\n", __func__);
 
 	cpu_hotplug_enable();
+
+	/* the GCE callback takes the locks released above */
+	for (i = 0; i < MAX_CRTC; i++) {
+		struct mtk_drm_crtc *kms_crtc;
+
+		if (!(kms_wait_mask >> i & 0x1))
+			continue;
+
+		kms_crtc = to_mtk_crtc(private->crtc[i]);
+		if (!wait_event_timeout(kms_crtc->kms_frame_done_wq,
+				(int)((unsigned int)atomic_read(&kms_crtc->kms_frames_done) -
+				      kms_seq[i]) >= 0,
+				msecs_to_jiffies(MTK_KMS_FRAME_DONE_TIMEOUT_MS)))
+			DDPMSG("%s: crtc%d frame %u not done after %d ms\n",
+			       __func__, i, kms_seq[i],
+			       MTK_KMS_FRAME_DONE_TIMEOUT_MS);
+	}
 
 	return 0;
 }

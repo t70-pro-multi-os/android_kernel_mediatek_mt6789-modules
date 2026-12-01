@@ -11221,6 +11221,16 @@ static void ddp_cmdq_cb(struct cmdq_cb_data data)
 		mtk_crtc->pending_needs_vblank = false;
 	}
 
+	/*
+	 * This frame is now where the page-flip event says it is; let a
+	 * blocking generic KMS commit waiting for it return
+	 * (mtk_atomic_commit()).  Callbacks of a CRTC run in order, so a
+	 * callback that never came is overtaken by the next one.
+	 */
+	atomic_set(&mtk_crtc->kms_frames_done, cb_data->kms_frame_seq);
+	if (wq_has_sleeper(&mtk_crtc->kms_frame_done_wq))
+		wake_up_all(&mtk_crtc->kms_frame_done_wq);
+
 	drm_atomic_state_put(atomic_state);
 
 	if (mtk_crtc->wb_enable == true) {
@@ -20894,6 +20904,9 @@ static void mtk_drm_crtc_atomic_flush(struct drm_crtc *crtc,
 	unsigned int i, j;
 #ifndef DRM_CMDQ_DISABLE
 	unsigned int ret = 0;
+#ifdef MTK_DRM_CMDQ_ASYNC
+	unsigned int kms_frame_seq;
+#endif
 #endif
 	struct drm_crtc_state *crtc_state = crtc->state;
 	struct mtk_crtc_state *mtk_crtc_state = to_mtk_crtc_state(crtc_state);
@@ -21170,11 +21183,15 @@ static void mtk_drm_crtc_atomic_flush(struct drm_crtc *crtc,
 
 #ifndef DRM_CMDQ_DISABLE
 #ifdef MTK_DRM_CMDQ_ASYNC
+	/* number the frame; flushes of a CRTC are serialized by mtk_crtc->lock */
+	kms_frame_seq = (unsigned int)atomic_read(&mtk_crtc->kms_frames_queued) + 1;
+	cb_data->kms_frame_seq = kms_frame_seq;
 	ret = mtk_crtc_gce_flush(crtc, ddp_cmdq_cb, cb_data, cmdq_handle);
 	if (ret) {
 		DDPPR_ERR("mtk_crtc_gce_flush failed!\n");
 		goto end;
 	}
+	atomic_set(&mtk_crtc->kms_frames_queued, kms_frame_seq);
 	CRTC_MMP_MARK((int) index, atomic_flush, (unsigned long)cmdq_handle,
 			(unsigned long)cmdq_handle->cmd_buf_size);
 	drm_trace_tag_mark("atomic_flush");
@@ -23018,6 +23035,7 @@ int mtk_drm_crtc_create(struct drm_device *drm_dev,
 #endif
 #endif
 #endif
+	init_waitqueue_head(&mtk_crtc->kms_frame_done_wq);
 	atomic_set(&(mtk_crtc->mml_cb.mml_job_submit_done), 0);
 	init_waitqueue_head(&(mtk_crtc->mml_cb.mml_job_submit_wq));
 	atomic_set(&(mtk_crtc->wait_mml_last_job_is_flushed), 0);

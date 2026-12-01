@@ -1364,6 +1364,16 @@ struct mtk_drm_crtc {
 	bool reset_path;
 
 	struct dbi_count_data dbi_data;
+
+	/*
+	 * Last frame handed to the GCE by atomic_flush and last frame whose
+	 * GCE callback ran (the point the page-flip event is sent).  A
+	 * blocking commit from a generic KMS client waits for its frame here
+	 * (mtk_atomic_commit()).
+	 */
+	atomic_t kms_frames_queued;
+	atomic_t kms_frames_done;
+	wait_queue_head_t kms_frame_done_wq;
 };
 
 enum BL_GAMMA_GAIN {
@@ -1425,6 +1435,8 @@ struct mtk_cmdq_cb_data {
 	ktime_t signal_ts;
 	struct cb_data_store *store_cb_data;
 	uint64_t pts;
+	/* atomic_flush frame number, see mtk_drm_crtc.kms_frames_queued */
+	unsigned int kms_frame_seq;
 };
 #define TIGGER_INTERVAL_S(x) ((unsigned long long)x*1000*1000*1000)
 extern unsigned int disp_spr_bypass;
