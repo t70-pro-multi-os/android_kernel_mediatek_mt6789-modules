@@ -11106,7 +11106,8 @@ static const struct file_operations mtk_drm_fops = {
 	.open = drm_open,
 	.release = drm_release,
 	.unlocked_ioctl = drm_ioctl,
-	.mmap = mtk_drm_gem_mmap,
+	/* the GEM object's .mmap does the MTK mapping (mtk_drm_gem.c) */
+	.mmap = drm_gem_mmap,
 	.poll = drm_poll,
 	.read = drm_read,
 	.fop_flags = FOP_UNSIGNED_OFFSET,

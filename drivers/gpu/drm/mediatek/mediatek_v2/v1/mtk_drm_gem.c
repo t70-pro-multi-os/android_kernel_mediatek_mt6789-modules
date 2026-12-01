@@ -35,9 +35,13 @@
 #include "../mml/mtk-mml-driver.h"
 #include <linux/of_platform.h>
 
+static int mtk_drm_gem_object_mmap(struct drm_gem_object *obj,
+				   struct vm_area_struct *vma);
+
 static const struct drm_gem_object_funcs mtk_drm_gem_object_funcs = {
 	.free = mtk_drm_gem_free_object,
 	.get_sg_table = mtk_gem_prime_get_sg_table,
+	.mmap = mtk_drm_gem_object_mmap,
 	.vm_ops = &drm_gem_dma_vm_ops,
 };
 
@@ -411,52 +415,52 @@ out:
 	return ret;
 }
 
+/*
+ * The GEM object's .mmap.  It makes the mapping the DRM file's mmap always
+ * made for a buffer this driver allocated: the flags and write-combined
+ * protection drm_gem_mmap_obj() sets for a driver without .mmap, minus
+ * VM_PFNMAP (dma_alloc_attrs() gave the buffer struct pages, which
+ * dma_mmap_attrs() may insert as pages), then the whole buffer through
+ * dma_mmap_attrs() on the device it was allocated on.
+ *
+ * Being .mmap, it now also serves a dma-buf exported from the object:
+ * drm_gem_prime_mmap() calls it with the dma-buf offset plus the object's
+ * fake offset.  Without .mmap, 6.12 resolves that fake offset through the
+ * file mmap, which fails unless userspace had asked for a map offset
+ * first, so an exported dumb buffer could not be mapped by its importer
+ * (panfrost reading back a scanout buffer, for example).  Subtracting the
+ * fake offset leaves 0 for the DRM file, as before, and the dma-buf offset
+ * for a dma-buf mmap.
+ *
+ * An imported, secure or heap-backed object has no CPU allocation here
+ * (no cookie).  The old path handed dma_mmap_attrs() a NULL address, which
+ * maps whatever page that computes to; such objects are refused.  On error
+ * the caller drops the object reference (drm_gem_mmap_obj(),
+ * drm_gem_prime_mmap()).
+ */
 static int mtk_drm_gem_object_mmap(struct drm_gem_object *obj,
 				   struct vm_area_struct *vma)
-
 {
-	int ret;
 	struct mtk_drm_gem_obj *mtk_gem = to_mtk_gem_obj(obj);
 	struct mtk_drm_private *priv = obj->dev->dev_private;
 
-	/*
-	 * dma_alloc_attrs() allocated a struct page table for mtk_gem, so clear
-	 * VM_PFNMAP flag that was set by drm_gem_mmap_obj()/drm_gem_mmap().
-	 */
-	vm_flags_clear(vma, VM_PFNMAP);
-	vma->vm_pgoff = 0;
+	if (obj->import_attach || !mtk_gem->cookie) {
+		DDPDBG("%s: no CPU allocation behind obj:0x%p\n", __func__, obj);
+		return -EINVAL;
+	}
 
-	ret = dma_mmap_attrs(mtk_smmu_get_shared_device(priv->dma_dev), vma,
+	vm_flags_set(vma, VM_IO | VM_DONTEXPAND | VM_DONTDUMP);
+	vma->vm_page_prot = pgprot_writecombine(vm_get_page_prot(vma->vm_flags));
+	vma->vm_page_prot = pgprot_decrypted(vma->vm_page_prot);
+	vma->vm_pgoff -= drm_vma_node_start(&obj->vma_node);
+
+	return dma_mmap_attrs(mtk_smmu_get_shared_device(priv->dma_dev), vma,
 			mtk_gem->cookie, mtk_gem->dma_addr, obj->size, mtk_gem->dma_attrs);
-	if (ret)
-		drm_gem_vm_close(vma);
-
-	return ret;
 }
 
 int mtk_drm_gem_mmap_buf(struct drm_gem_object *obj, struct vm_area_struct *vma)
 {
-	int ret;
-
-	ret = drm_gem_mmap_obj(obj, obj->size, vma);
-	if (ret)
-		return ret;
-
-	return mtk_drm_gem_object_mmap(obj, vma);
-}
-
-int mtk_drm_gem_mmap(struct file *filp, struct vm_area_struct *vma)
-{
-	struct drm_gem_object *obj;
-	int ret;
-
-	ret = drm_gem_mmap(filp, vma);
-	if (ret)
-		return ret;
-
-	obj = vma->vm_private_data;
-
-	return mtk_drm_gem_object_mmap(obj, vma);
+	return drm_gem_prime_mmap(obj, vma);
 }
 
 void mtk_drm_invalidate_slc(struct dma_buf *buf_hnd)
