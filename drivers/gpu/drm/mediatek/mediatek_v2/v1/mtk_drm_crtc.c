@@ -8764,7 +8764,18 @@ static void mtk_crtc_update_ddp_state(struct drm_crtc *crtc,
 		if (mtk_drm->no_hwc_overlap)
 			pan_disp_frame_weight = pan_disp_frame_weight * mtk_drm->no_hwc_overlap;
 
-		if (mtk_drm_helper_get_opt(mtk_drm->helper_opt, MTK_DRM_OPT_HRT))
+		/*
+		 * Every frame of a generic KMS client (no HWC layering data)
+		 * comes here; keep that out of the kernel log.  With the HWC
+		 * this is the odd frame before its first layering or after a
+		 * suspend, and it is logged as before.
+		 */
+		if (!mtk_drm_hwc_layering_seen(crtc->dev))
+			DDPINFO("%s frame:%u correct invalid hrt to:%u, mode:%llu->%llu\n",
+				__func__, prop_lye_idx, pan_disp_frame_weight,
+				old_mtk_state->prop_val[CRTC_PROP_DISP_MODE_IDX],
+				crtc_state->prop_val[CRTC_PROP_DISP_MODE_IDX]);
+		else if (mtk_drm_helper_get_opt(mtk_drm->helper_opt, MTK_DRM_OPT_HRT))
 			DDPMSG("%s frame:%u correct invalid hrt to:%u, mode:%llu->%llu\n",
 				__func__, prop_lye_idx, pan_disp_frame_weight,
 				old_mtk_state->prop_val[CRTC_PROP_DISP_MODE_IDX],
