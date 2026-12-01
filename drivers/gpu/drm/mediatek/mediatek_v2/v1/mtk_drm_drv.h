@@ -11,6 +11,7 @@
 #include <linux/types.h>
 #include <linux/io.h>
 #include <drm/drm_atomic.h>
+#include <drm/drm_device.h>
 #include "mtk_drm_ddp_comp.h"
 #include "mtk_drm_plane.h"
 #include "mtk_drm_crtc.h"
@@ -382,7 +383,23 @@ struct mtk_drm_private {
 
 	struct device_node *pwr_node;
 	struct clk *pwr_clks[CLK_MAX_NUM];
+
+	/* set once a commit carried HWC layering data, see mtk_atomic_check() */
+	bool hwc_layering_seen;
 };
+
+/*
+ * Whether the Android HWC drives this device.  Until it does (and for good
+ * when no HWC runs, as with a Wayland compositor on KMS), commits come from a
+ * generic KMS client and get the handling such a client needs; once it does,
+ * the driver behaves as it always did for the HWC.
+ */
+static inline bool mtk_drm_hwc_layering_seen(struct drm_device *dev)
+{
+	struct mtk_drm_private *priv = dev->dev_private;
+
+	return READ_ONCE(priv->hwc_layering_seen);
+}
 
 struct mtk_drm_property {
 	int flags;

@@ -127,6 +127,7 @@ mtk_drm_framebuffer_init(struct drm_device *dev,
 			 struct drm_gem_object *obj)
 {
 	struct mtk_drm_fb *mtk_fb;
+	unsigned int i;
 	int ret;
 
 	mtk_fb = kzalloc(sizeof(*mtk_fb), GFP_KERNEL);
@@ -136,6 +137,17 @@ mtk_drm_framebuffer_init(struct drm_device *dev,
 	drm_helper_mode_fill_fb_struct(dev, &mtk_fb->base, mode);
 
 	mtk_fb->gem_obj = obj;
+
+	/*
+	 * Also in the core's per-plane object array, where the GEM helpers
+	 * (drm_gem_plane_helper_prepare_fb(), GETFB2) look for the buffer.
+	 * Every plane of the format lives in this one object.  No extra
+	 * reference: the one gem_obj holds is dropped in mtk_drm_fb_destroy().
+	 * A C8 dim layer has no object and leaves the array empty.
+	 */
+	if (obj)
+		for (i = 0; i < mtk_fb->base.format->num_planes; i++)
+			mtk_fb->base.obj[i] = obj;
 
 	ret = drm_framebuffer_init(dev, &mtk_fb->base, &mtk_drm_fb_funcs);
 	if (ret) {

@@ -1888,6 +1888,37 @@ static void mtk_atomic_work(struct work_struct *work)
 	mtk_atomic_complete(private, private->commit.state);
 }
 
+/*
+ * The Android HWC assigns layers to OVLs through the layering ioctl and names
+ * that assignment in each commit with the CRTC property LYE_IDX
+ * (layering_rule_start(), mtk_crtc_update_ddp_state()).  The index it hands
+ * out starts at 1 and the CRTC keeps it from commit to commit
+ * (mtk_drm_crtc_duplicate_state()), so a non-zero LYE_IDX means the HWC
+ * drives the display.  Remember that for good: from then on the generic KMS
+ * handling (fence waits, plane limits) stays off and the HWC path runs as it
+ * always did.  This runs before the plane checks, so the HWC's first commit
+ * already takes the HWC path.
+ */
+static void mtk_atomic_note_hwc_layering(struct mtk_drm_private *priv,
+					 struct drm_atomic_state *state)
+{
+	struct drm_crtc *crtc;
+	struct drm_crtc_state *crtc_state;
+	int i;
+
+	if (READ_ONCE(priv->hwc_layering_seen))
+		return;
+
+	for_each_new_crtc_in_state(state, crtc, crtc_state, i) {
+		if (!to_mtk_crtc_state(crtc_state)->prop_val[CRTC_PROP_LYE_IDX])
+			continue;
+
+		WRITE_ONCE(priv->hwc_layering_seen, true);
+		DDPMSG("HWC layering data seen, generic KMS handling off\n");
+		return;
+	}
+}
+
 static int mtk_atomic_check(struct drm_device *dev,
 			    struct drm_atomic_state *state)
 {
@@ -1896,6 +1927,8 @@ static int mtk_atomic_check(struct drm_device *dev,
 	struct mtk_crtc_state *old_state, *new_state;
 	struct mtk_drm_private *priv = dev->dev_private;
 	int i, ret = 0;
+
+	mtk_atomic_note_hwc_layering(priv, state);
 
 	ret = drm_atomic_helper_check(dev, state);
 	if (ret)
@@ -2205,6 +2238,24 @@ static int mtk_atomic_commit(struct drm_device *drm,
 	if (ret) {
 		cpu_hotplug_enable();
 		return ret;
+	}
+
+	/*
+	 * A generic KMS client hands over buffers the GPU may still be drawing
+	 * into: wait for the fences prepare_fb collected (IN_FENCE_FD or the
+	 * buffer's implicit write fence) before the OVL gets the new address.
+	 * Before the swap and interruptible, so a signal leaves nothing half
+	 * committed, and before any display lock is taken.  mtk_fb_wait() in
+	 * mtk_atomic_complete() never waited for anything.  With the HWC,
+	 * prepare_fb collects nothing and this is skipped: unchanged.
+	 */
+	if (!mtk_drm_hwc_layering_seen(drm)) {
+		ret = drm_atomic_helper_wait_for_fences(drm, state, true);
+		if (ret) {
+			drm_atomic_helper_cleanup_planes(drm, state);
+			cpu_hotplug_enable();
+			return ret;
+		}
 	}
 
 	crtc_mask = mtk_atomic_crtc_mask(drm, state);

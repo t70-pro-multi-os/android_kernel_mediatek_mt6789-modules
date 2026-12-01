@@ -7,6 +7,7 @@
 #include <drm/drm_atomic_helper.h>
 #include <drm/drm_blend.h>
 #include <drm/drm_framebuffer.h>
+#include <drm/drm_gem_atomic_helper.h>
 #include <drm/drm_plane.h>
 #include <drm/drm_plane_helper.h>
 #include <drm/drm_fourcc.h>
@@ -756,10 +757,25 @@ static void mtk_plane_atomic_disable(struct drm_plane *plane,
 #endif
 }
 
-static int dummy_helper_prepare_fb(struct drm_plane *plane,
-				      struct drm_plane_state *new_state)
+/*
+ * Collect what the display has to wait for before it scans out the new
+ * framebuffer: IN_FENCE_FD when userspace gave one, otherwise the implicit
+ * write fences on the buffer (a GPU job still drawing into it, such as a
+ * panfrost job on a dumb buffer it imported).  mtk_atomic_commit() waits
+ * for them.  With the Android HWC this driver never waited for either, and
+ * it still does not: nothing is collected once HWC layering data has been
+ * seen.  A C8 dim layer has no buffer.
+ */
+static int mtk_plane_prepare_fb(struct drm_plane *plane,
+				struct drm_plane_state *new_state)
 {
-	return 0;
+	if (!new_state->fb || !new_state->fb->obj[0])
+		return 0;
+
+	if (mtk_drm_hwc_layering_seen(plane->dev))
+		return 0;
+
+	return drm_gem_plane_helper_prepare_fb(plane, new_state);
 }
 
 static void dummy_plane_helper_cleanup_fb(struct drm_plane *plane,
@@ -768,7 +784,7 @@ static void dummy_plane_helper_cleanup_fb(struct drm_plane *plane,
 }
 
 static const struct drm_plane_helper_funcs mtk_plane_helper_funcs = {
-	.prepare_fb = dummy_helper_prepare_fb,
+	.prepare_fb = mtk_plane_prepare_fb,
 	.cleanup_fb = dummy_plane_helper_cleanup_fb,
 	.atomic_check = mtk_plane_atomic_check,
 	.atomic_update = mtk_plane_atomic_update,
