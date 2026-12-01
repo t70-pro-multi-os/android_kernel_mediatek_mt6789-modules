@@ -2053,6 +2053,12 @@ static int __init gpufreq_wrapper_init(void)
 		goto done;
 	}
 
+	/*
+	 * OPP frequencies through the GPU HAL, for modules that read nothing
+	 * else from here (thermal_interface): they then load without this one.
+	 */
+	mtk_get_gpu_freq_by_idx_fp = gpufreq_get_freq_by_idx;
+
 	GPUFREQ_LOGI("gpufreq wrapper driver init done");
 
 done:
@@ -2061,6 +2067,7 @@ done:
 
 static void __exit gpufreq_wrapper_exit(void)
 {
+	mtk_get_gpu_freq_by_idx_fp = NULL;
 	platform_driver_unregister(&g_gpufreq_wrapper_pdrv);
 }
 

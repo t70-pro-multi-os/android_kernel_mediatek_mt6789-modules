@@ -73,6 +73,10 @@ bool mtk_get_gpu_ceiling_limiter(unsigned int *puiLimiter);
 bool mtk_get_gpu_cur_freq(unsigned int *puiFreq);
 /* unit: OPP index [0 : OPP_NUM-1] */
 bool mtk_get_gpu_cur_oppidx(int *piIndex);
+/* the frequency gpufreq_get_freq_by_idx(TARGET_DEFAULT, iIndex) returns;
+ * false while no GPU-DVFS wrapper is loaded
+ */
+bool mtk_get_gpu_freq_by_idx(int iIndex, unsigned int *puiFreq);
 
 bool mtk_dvfs_margin_value(int i32MarginValue);
 bool mtk_get_dvfs_margin_value(int *pi32MarginValue);

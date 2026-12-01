@@ -308,6 +308,29 @@ EXPORT_SYMBOL(mtk_get_gpu_cur_oppidx);
 
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Set by the GPU-DVFS wrapper when it loads, cleared when it goes: modules
+ * that only read a frequency of the OPP table then need no link to the
+ * wrapper and load without the GPU-DVFS stack.
+ */
+unsigned int (*mtk_get_gpu_freq_by_idx_fp)(enum gpufreq_target target,
+	int oppidx) = NULL;
+EXPORT_SYMBOL(mtk_get_gpu_freq_by_idx_fp);
+
+bool mtk_get_gpu_freq_by_idx(int iIndex, unsigned int *puiFreq)
+{
+	if (mtk_get_gpu_freq_by_idx_fp != NULL) {
+		if (puiFreq) {
+			*puiFreq = mtk_get_gpu_freq_by_idx_fp(TARGET_DEFAULT, iIndex);
+			return true;
+		}
+	}
+	return false;
+}
+EXPORT_SYMBOL(mtk_get_gpu_freq_by_idx);
+
+/* -------------------------------------------------------------------------- */
+
 #else /* CONFIG_MTK_GPUFREQ_V2 */
 
 bool mtk_get_gpu_floor_index(int *piIndex)
@@ -345,6 +368,12 @@ bool mtk_get_gpu_cur_oppidx(int *piIndex)
 	return false;
 }
 EXPORT_SYMBOL(mtk_get_gpu_cur_oppidx);
+
+bool mtk_get_gpu_freq_by_idx(int iIndex, unsigned int *puiFreq)
+{
+	return false;
+}
+EXPORT_SYMBOL(mtk_get_gpu_freq_by_idx);
 #endif /* CONFIG_MTK_GPUFREQ_V2 */
 
 /* -------------------------------------------------------------------------- */

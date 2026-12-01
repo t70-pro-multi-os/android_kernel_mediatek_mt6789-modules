@@ -28,9 +28,7 @@
 #include <linux/interconnect.h>
 #include <linux/suspend.h>
 #include <linux/io.h>
-#if IS_ENABLED(CONFIG_MTK_GPUFREQ_V2)
-#include "gpufreq_v2.h"
-#endif
+#include <mtk_gpu_utility.h>
 #include "vtskin_temp.h"
 #include "thermal_interface.h"
 #if IS_ENABLED(CONFIG_LEDS_MTK_MODULE)
@@ -1218,9 +1216,17 @@ static ssize_t is_gpu_limit_show(struct kobject *kobj,
 	int len = 0;
 #if IS_ENABLED(CONFIG_MTK_GPUFREQ_V2)
 	int limit_freq, max_freq;
+	unsigned int freq = 0;
 
 	limit_freq = therm_intf_read_csram(GPU_TEMP_OFFSET + 4);
-	max_freq = gpufreq_get_freq_by_idx(TARGET_DEFAULT, 0);
+	/*
+	 * gpufreq_get_freq_by_idx(TARGET_DEFAULT, 0) through the GPU HAL, so
+	 * this module has no link to the GPU-DVFS wrapper and loads without
+	 * it. With no wrapper the top frequency reads 0, as the wrapper itself
+	 * reports it while no platform driver has registered: not limited.
+	 */
+	mtk_get_gpu_freq_by_idx(0, &freq);
+	max_freq = freq;
 	len += snprintf(buf + len, PAGE_SIZE - len, "%d\n", (limit_freq < max_freq) ? 1 : 0);
 #else
 	len += snprintf(buf + len, PAGE_SIZE - len, "%d\n", 0);
