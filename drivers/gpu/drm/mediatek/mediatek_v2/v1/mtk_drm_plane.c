@@ -381,7 +381,13 @@ static int mtk_plane_atomic_check(struct drm_plane *plane,
 		}
 	}
 
-	if (mtk_drm_helper_get_opt(private->helper_opt, MTK_DRM_OPT_RPO))
+	/*
+	 * Scaling is done by the RSZ that the HWC's layering rule puts in the
+	 * path (RPO).  Without HWC layering data nothing sets it up: the OVL
+	 * would show the layer unscaled or cropped, so refuse to scale.
+	 */
+	if (mtk_drm_helper_get_opt(private->helper_opt, MTK_DRM_OPT_RPO) &&
+	    mtk_drm_hwc_layering_seen(plane->dev))
 		return drm_atomic_helper_check_plane_state(
 			new_plane_state, crtc_state, MTK_DRM_PLANE_SCALING_MIN,
 			MTK_DRM_PLANE_SCALING_MAX, true, true);

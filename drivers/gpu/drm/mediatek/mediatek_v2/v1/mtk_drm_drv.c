@@ -1919,6 +1919,68 @@ static void mtk_atomic_note_hwc_layering(struct mtk_drm_private *priv,
 	}
 }
 
+/*
+ * Without HWC layering data a plane is programmed into the first component
+ * of its CRTC's path, at the OVL layer with the plane's own number
+ * (mtk_crtc_get_plane_comp() and mtk_ovl_layer_config() with comp_id 0).
+ * That is how many planes have a real layer behind them.  A CRTC with no
+ * path in use writes no plane registers (mtk_plane_atomic_update() returns
+ * early on DDP_NO_USE), so it is not limited.
+ */
+static unsigned int mtk_atomic_plain_layer_nr(struct drm_crtc *crtc)
+{
+	struct mtk_drm_crtc *mtk_crtc = to_mtk_crtc(crtc);
+	unsigned int mode = mtk_crtc->ddp_mode;
+	struct mtk_ddp_comp *comp;
+	int nr;
+
+	if (mode > DDP_MINOR || !__mtk_crtc_path_len(mtk_crtc, mode, 0))
+		return mtk_crtc->layer_nr;
+
+	comp = __mtk_crtc_path_comp(mtk_crtc, mode, 0, 0);
+	if (!comp || mtk_ddp_comp_get_type(comp->id) != MTK_DISP_OVL)
+		return 1;
+
+	nr = mtk_ovl_layer_num(comp);
+	return nr > 0 ? nr : 1;
+}
+
+/*
+ * CRTC0 has 15 planes (OVL_LAYER_NR on arm64: primary, 13 overlays and the
+ * cursor as plane 14), but on MT6789 its first OVL is OVL0_2L with two
+ * layers.  The HWC's layering rule maps the other planes onto OVL0 and
+ * extended layers; without it, plane 2 and up, the cursor plane among
+ * them, would be written into the registers of OVL0_2L layers that do not
+ * exist.  Refuse to give such a plane a framebuffer: a generic KMS client
+ * gets -EINVAL (in a TEST_ONLY commit too, or from the legacy cursor
+ * ioctls) instead of a corrupted OVL.  Turning such a plane off stays
+ * allowed and is a no-op, since it was never on
+ * (drm_atomic_helper_commit_planes() only disables a plane that had a
+ * CRTC).
+ */
+static int mtk_atomic_check_plain_planes(struct drm_atomic_state *state)
+{
+	struct drm_plane *plane;
+	struct drm_plane_state *plane_state;
+	unsigned int nr;
+	int i;
+
+	for_each_new_plane_in_state(state, plane, plane_state, i) {
+		if (!plane_state->crtc || !plane_state->fb)
+			continue;
+
+		nr = mtk_atomic_plain_layer_nr(plane_state->crtc);
+		if (to_crtc_plane_index(plane->index) < nr)
+			continue;
+
+		DRM_DEBUG_ATOMIC("[PLANE:%d:%s] no OVL layer without HWC layering data (%u usable)\n",
+				 plane->base.id, plane->name, nr);
+		return -EINVAL;
+	}
+
+	return 0;
+}
+
 static int mtk_atomic_check(struct drm_device *dev,
 			    struct drm_atomic_state *state)
 {
@@ -1933,6 +1995,12 @@ static int mtk_atomic_check(struct drm_device *dev,
 	ret = drm_atomic_helper_check(dev, state);
 	if (ret)
 		return ret;
+
+	if (!mtk_drm_hwc_layering_seen(dev)) {
+		ret = mtk_atomic_check_plain_planes(state);
+		if (ret)
+			return ret;
+	}
 
 	for_each_new_crtc_in_state(state, crtc, crtc_state, i) {
 		old_state = to_mtk_crtc_state(crtc->state);
