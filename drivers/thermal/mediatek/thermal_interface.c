@@ -148,16 +148,24 @@ struct work_struct boot_thermal_work;
 static struct timer_list thrmal_task_timer;
 static struct workqueue_struct *thrmal_task_wq;
 struct work_struct log_thermal_work;
+/*
+ * The zones of the periodic "[thermal]" log line, nothing else uses them.
+ * T70 Pro (MT6789): no NR power amplifier (LTE only), so no nrpa_ntc; the
+ * skin column comes from CSRAM, not from a "Vtskin-max" zone; imgsensor
+ * v1_1 names its zone camera_main. A NULL name is not looked up.
+ */
 struct TzInfo tzInfos[TZINFO_NUM] = {
 	{"soc_max", NULL, -274000},
-	{"nrpa_ntc", NULL, -274000},
+	{NULL, NULL, -274000},
 	{"ltepa_ntc", NULL, -274000},
-	{"Vtskin-max", NULL, -274000},
+	{NULL, NULL, -274000},
 	{"consys", NULL, -274000},
 	{"mtk-master-charger", NULL, -274000},
-	{"camera0", NULL, -274000},
-
+	{"camera_main", NULL, -274000},
 };
+
+/* Zones already reported missing: said once, not at every poll. */
+static unsigned long tzinfo_missing, vcore_missing;
 
 struct TzInfo vcore_sensor[] = {
 	{"soc-bot0", NULL, -274000},
@@ -2811,8 +2819,14 @@ static void boot_thermal_handler(struct timer_list *t)
 static void initialize_tzinfos(void)
 {
 	for (int i = 0; i < TZINFO_NUM; ++i) {
+		if (!tzInfos[i].name) {
+			tzInfos[i].tz = NULL;
+			continue;
+		}
 		tzInfos[i].tz = thermal_zone_get_zone_by_name(tzInfos[i].name);
-		if (IS_ERR_OR_NULL(tzInfos[i].tz))
+		if (!IS_ERR_OR_NULL(tzInfos[i].tz))
+			clear_bit(i, &tzinfo_missing);
+		else if (!test_and_set_bit(i, &tzinfo_missing))
 			pr_info("Failed to get thermal zone for %s\n", tzInfos[i].name);
 	}
 }
@@ -2943,9 +2957,12 @@ static void __used kernel_thermal_hint(unsigned int *next_polling_duration)
 	for (i = 0; i < sizeof(vcore_sensor)/sizeof(struct TzInfo); i++) {
 		tz = thermal_zone_get_zone_by_name(vcore_sensor[i].name);
 		if(IS_ERR_OR_NULL(tz)) {
-			pr_info("%s: get %s thermal zone error\n", __func__, vcore_sensor[i].name);
+			/* MT6789 has none of these: say so once */
+			if (!test_and_set_bit(i, &vcore_missing))
+				pr_info("%s: get %s thermal zone error\n", __func__, vcore_sensor[i].name);
 			continue;
 		}
+		clear_bit(i, &vcore_missing);
 
 		ret = thermal_zone_get_temp(tz, &temp);
 		if(ret) {
