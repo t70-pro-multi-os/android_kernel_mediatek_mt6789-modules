@@ -3955,6 +3955,53 @@
 			ged-supply = <&ged>;
 		};
 
+		/*
+		 * The same Mali-G57 MC2 for panfrost, the open driver. Both
+		 * nodes stay enabled: kbase matches only "arm,mali-valhall"
+		 * (mali@13000000), panfrost only this node, and the port loads
+		 * one GPU stack per boot (kbase with mtk_gpufreq and ged by
+		 * default, or panfrost). Nothing below is touched until panfrost
+		 * binds the node; with kbase it stays an unbound device.
+		 *
+		 * panfrost holds vgpu and vsram_gpu itself (MediaTek's SPM
+		 * driver switches no supply for the MFG domains) and enables
+		 * them before MFG2/MFG3 (core0/core1), whose parents MFG1 and
+		 * MFG0 come up with them. With two supplies panfrost runs no
+		 * devfreq: the GPU stays at the clock set here, the stock
+		 * table's lowest point (opp44, 390 MHz: MFGPLL 1560 MHz / 4,
+		 * PCW 0xf0000), and the rails at the boot loader's voltages,
+		 * which the stock table pairs with a higher or equal clock.
+		 *
+		 * The core clock is MFGPLL itself: a rate set on BG3D would not
+		 * reach it (mfg_pll_ck has no CLK_SET_RATE_PARENT and
+		 * mfg_pll_sel a stub determine_rate). BG3D, the clock gate in
+		 * MFG_TOP, is the "bus" clock, enabled after the domains.
+		 */
+		gpu: gpu@13000000 {
+			compatible = "mediatek,mt6789-mali", "arm,mali-valhall-jm";
+			reg = <0 0x13000000 0 0x4000>;
+			interrupts =
+				<GIC_SPI 398 IRQ_TYPE_LEVEL_HIGH 0>,
+				<GIC_SPI 397 IRQ_TYPE_LEVEL_HIGH 0>,
+				<GIC_SPI 396 IRQ_TYPE_LEVEL_HIGH 0>;
+			interrupt-names = "job", "mmu", "gpu";
+			clocks =
+				<&apmixedsys_clk CLK_APMIXED_MFGPLL>,
+				<&mfg_top_config_clk CLK_MFGCFG_BG3D>;
+			clock-names = "core", "bus";
+			assigned-clocks =
+				<&topckgen_clk CLK_TOP_MFG_PLL_SEL>,
+				<&apmixedsys_clk CLK_APMIXED_MFGPLL>;
+			assigned-clock-parents = <&topckgen_clk CLK_TOP_MFGPLL>;
+			assigned-clock-rates = <0>, <390000000>;
+			power-domains =
+				<&scpsys MT6789_POWER_DOMAIN_MFG2>,
+				<&scpsys MT6789_POWER_DOMAIN_MFG3>;
+			power-domain-names = "core0", "core1";
+			mali-supply = <&mt6358_vgpu_reg>;
+			sram-supply = <&mt6358_vsram_gpu_reg>;
+		};
+
 		gpufreq: gpufreq {
 			compatible = "mediatek,gpufreq";
 			reg =
